@@ -129,6 +129,17 @@ click before then used to send an invite with no school. The console's
 shared `.adm-btn` and table headers are weight 600, so this page sets them to
 500 for itself. Backend `/management/admin/*`.
 
+## Phones (2026-11-30)
+
+≤ 999 px (`core/services/viewport.ts`) the shell is an app: top bar (page
+name, back arrow on a ticket, the bell), tabs Home · Support · Logs ·
+Students · More (`layout/more-sheet.ts`: every other page and Sign out).
+Every `.adm-table` except the fee grid (`sf-table`, which scrolls sideways)
+becomes cards — `adm-aside` sits beside the title, `data-label` labels a
+cell, `adm-row-actions` groups a row's buttons. `appPhoneFilters`
+(`shared/phone-filters.ts`) folds a filter bar behind a Filters button. The
+support desk shows the queue or one ticket, full screen.
+
 ## Notes
 
 - There is **no `lint` script** in this repo; `ng build` is the gate.

@@ -178,3 +178,143 @@
     overflow: hidden;
   }
 }
+
+/* ── Phone and tablet portrait (2026-11-30) ─────────────────────────────── */
+.m-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: #f5f7fa;
+
+  &__content {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    &--full-bleed {
+      padding: 0;
+      overflow: hidden;
+    }
+  }
+}
+
+.mbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: env(safe-area-inset-top) 8px 0 16px;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+
+  &__back {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -12px;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #1f2937;
+    cursor: pointer;
+
+    svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  &__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: #1f2937;
+    font-size: 1.125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.tabs {
+  display: flex;
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 4%);
+
+  &__tab {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    border: none;
+    background: none;
+    color: #6b7280;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &--on {
+      color: #2793ff;
+
+      .tabs__pill { background: rgb(119 187 255 / 22%); }
+      .tabs__label { font-weight: 500; }
+    }
+  }
+
+  &__pill {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 30px;
+    border-radius: 999px;
+  }
+
+  // One SVG, tinted by the tab's colour: grey, or brand blue when on.
+  &__icon {
+    width: 22px;
+    height: 22px;
+    background: currentcolor;
+    mask: var(--icon) center / contain no-repeat;
+  }
+
+  &__dots {
+    width: 22px;
+    height: 22px;
+    fill: currentcolor;
+  }
+
+  &__badge {
+    position: absolute;
+    top: -4px;
+    right: 6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    background: #2793ff;
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 14px;
+    text-align: center;
+  }
+
+  &__label { font-size: 0.75rem; }
+}

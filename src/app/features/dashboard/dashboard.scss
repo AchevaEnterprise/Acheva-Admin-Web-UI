@@ -64,3 +64,21 @@
     font-size: 1.3rem;
   }
 }
+
+/* Phone (2026-11-30): two figures a row. */
+@media (width <= 999px) {
+  .dash-grid,
+  .dash-actions {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .dash-stat__value {
+    margin: 4px 0;
+    font-size: 1.5rem;
+  }
+
+  .dash-action {
+    padding: 20px 12px;
+  }
+}

@@ -202,3 +202,10 @@ $ground: #f7f9fb;
   outline: 2px solid #12508f;
   outline-offset: 2px;
 }
+
+/* Phone: clear of the home bar below. */
+@media (max-width: 999px) {
+  .composer {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}

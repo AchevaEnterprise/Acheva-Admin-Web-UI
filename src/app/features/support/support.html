@@ -1,4 +1,4 @@
-<section class="desk">
+<section class="desk" [class.desk--open]="!!active()">
   <!-- ── The queue ────────────────────────────────────────────────────────── -->
   <aside class="desk__queue">
     <header class="queue-head">
@@ -112,6 +112,11 @@
       </div>
     } @else {
       <header class="thread-head">
+        @if (isMobile()) {
+          <button type="button" class="thread-head__back" aria-label="Back to the queue" (click)="closeTicket()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6" /></svg>
+          </button>
+        }
         <span class="avatar" aria-hidden="true">{{ initials(active()!) }}</span>
         <div>
           <p class="acva-para-2 fw-600 m-0">{{ active()!.title }}</p>
