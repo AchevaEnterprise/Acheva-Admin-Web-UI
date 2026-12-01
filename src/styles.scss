@@ -966,3 +966,174 @@ body {
   background: #fff;
   box-shadow: 0 -2px 8px rgb(0 0 0 / 6%);
 }
+
+/* ── Phone and tablet portrait (2026-11-30) ──────────────────────────────
+   Matches MOBILE_QUERY in core/services/viewport.ts. Every list table
+   becomes cards — its first cell the title, `adm-aside` (a status) beside
+   it, cells with a `data-label` labelled — except the fee grid
+   (`sf-table`), which is a spreadsheet and scrolls sideways instead.
+   ─────────────────────────────────────────────────────────────────────── */
+@media (width <= 999px) {
+  .adm-page-head {
+    margin-bottom: 16px;
+  }
+
+  // The top bar names the page.
+  .adm-page-head h1,
+  .adm-page-head h2 {
+    display: none;
+  }
+
+  .adm-card {
+    padding: 16px;
+  }
+
+  // A thumb, not a cursor.
+  .adm-btn {
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .adm-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .adm-link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  // A phone's own switch size.
+  .adm-toggle {
+    width: 52px;
+    height: 32px;
+
+    &::after {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
+  .adm-tabs {
+    flex-wrap: nowrap;
+    margin-right: -16px;
+    padding-right: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .adm-tab {
+    flex: 0 0 auto;
+    min-height: 40px;
+  }
+
+  .adm-filters .adm-field {
+    max-width: none;
+  }
+
+  // `appPhoneFilters`: the search box, then the Filters button; the
+  // pickers stay folded until it is tapped.
+  .adm-filters--folding {
+    .adm-field--search,
+    .adm-filters__toggle {
+      order: -1;
+    }
+
+    &:not(.adm-filters--open) > :not(.adm-field--search, .adm-filters__toggle) {
+      display: none;
+    }
+  }
+
+  // iOS zooms into any field set below 16 px.
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .adm-table:not(.sf-table) {
+    display: block;
+
+    thead {
+      display: none;
+    }
+
+    tbody {
+      display: block;
+    }
+
+    tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      margin-bottom: 8px;
+      padding: 12px 16px;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    tbody td {
+      display: block;
+      flex: 1 1 100%;
+      padding: 0;
+      border: 0;
+      color: #4b5563;
+    }
+
+    tbody td:first-child {
+      flex: 1 1 0;
+      order: -1;
+      color: #1f2937;
+      font-weight: 500;
+    }
+
+    tbody td.adm-aside {
+      flex: 0 0 auto;
+      order: -1;
+    }
+
+    // A row's buttons sit together at its foot, right-aligned.
+    tbody td.adm-row-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    tbody td[data-label] {
+      flex: 0 0 auto;
+    }
+
+    tbody td[data-label]::before {
+      content: attr(data-label) ' ';
+      color: #9ca3af;
+    }
+  }
+
+  // A table's own wrapper would otherwise scroll a box of cards.
+  :has(> .adm-table:not(.sf-table)) {
+    overflow: visible;
+  }
+
+  .sf-table {
+    min-width: 640px;
+  }
+}
+
+// The phone's Filters button exists only on a phone.
+@media (width > 999px) {
+  .adm-filters__toggle {
+    display: none;
+  }
+}
+
+// The phone's More sheet: rounded top, edge to edge.
+.more-sheet-panel.mat-bottom-sheet-container {
+  min-width: 100vw;
+  max-height: 88dvh;
+  padding: 0;
+  border-radius: 20px 20px 0 0;
+}

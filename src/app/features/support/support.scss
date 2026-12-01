@@ -224,3 +224,65 @@ $ground: #f7f9fb;
     border-bottom: 1px solid $border;
   }
 }
+
+.thread-head__back {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #1f2937;
+  cursor: pointer;
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+/* Phone (2026-11-30): the queue, or one ticket — never both. */
+@media (max-width: 999px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .desk__queue {
+    border-bottom: 0;
+  }
+
+  .queue-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+
+    input {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  // The top bar already says "Support".
+  .queue-head h1 {
+    display: none;
+  }
+
+  .desk--open .desk__queue,
+  .desk:not(.desk--open) .desk__thread {
+    display: none;
+  }
+
+  .thread-head {
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+}

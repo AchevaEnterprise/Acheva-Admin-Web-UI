@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   inject,
   signal,
 } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import {
   ActivatedRoute,
   NavigationEnd,
@@ -15,7 +17,9 @@ import {
 } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
+import { ViewportService } from '../core/services/viewport';
 import { MessagingService } from '../features/support/messaging.service';
+import { IMoreSheetData, MoreSheet } from './more-sheet';
 import { NotificationBell } from './notification-bell';
 
 interface INavItem {
@@ -25,9 +29,17 @@ interface INavItem {
   inactiveIcon: string;
 }
 
+/** The phone's tabs: the console's daily work. Everything else is under More. */
+const TAB_ROUTES: readonly string[] = ['/dashboard', '/support', '/logs', '/students'];
+const SHORT_LABELS: Readonly<Record<string, string>> = { '/dashboard': 'Home' };
+
 /**
  * Admin shell per the Figma: light sidebar with the full nav, topbar with
  * platform name + profile. Items without a built page land on the stub route.
+ *
+ * On a phone (2026-11-30) it is an app: a 56 px top bar with the page's name,
+ * tabs for the daily work (Home, Support, Logs, Students) and More for the
+ * rest — setup pages, settings, signing out.
  */
 @Component({
   selector: 'app-layout',
@@ -42,6 +54,11 @@ export class Layout {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly sheet = inject(MatBottomSheet);
+  private readonly viewport = inject(ViewportService);
+  readonly isMobile = this.viewport.isMobile;
+  readonly hideChrome = this.viewport.hideChrome;
+  private readonly path = signal(this.router.url.split('?')[0]);
 
   /**
    * The support desk's unread count, read straight off the messaging service.
@@ -72,7 +89,10 @@ export class Layout {
     this.readFullBleed();
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe(() => this.readFullBleed());
+      .subscribe(() => {
+        this.readFullBleed();
+        this.path.set(this.router.url.split('?')[0]);
+      });
   }
 
   private readFullBleed(): void {
@@ -181,6 +201,40 @@ export class Layout {
       inactiveIcon: 'icons/menu/settings-inactive.svg',
     },
   ];
+
+  readonly tabs = computed(() =>
+    TAB_ROUTES.map((route) => {
+      const item = this.nav.find((entry) => entry.route === route)!;
+      return { ...item, label: SHORT_LABELS[route] ?? item.label };
+    }),
+  );
+
+  /** A page below a list — a ticket — gets a back arrow to it. */
+  readonly parent = computed(() => {
+    const match = /^(\/[^/]+)\/[^/]+$/.exec(this.path());
+    return match ? match[1] : null;
+  });
+
+  readonly title = computed(() => {
+    if (this.parent() === '/logs') return 'Ticket';
+    return this.nav.find((item) => this.path().startsWith(item.route))?.label ?? 'Acheva';
+  });
+
+  /** More lights up on any page that is not a tab. */
+  readonly moreOn = computed(() => !TAB_ROUTES.some((route) => this.path().startsWith(route)));
+
+  back(): void {
+    const parent = this.parent();
+    if (parent) void this.router.navigateByUrl(parent);
+  }
+
+  openMore(): void {
+    const data: IMoreSheetData = {
+      name: this.fullName(),
+      items: this.nav.filter((item) => !TAB_ROUTES.includes(item.route)),
+    };
+    this.sheet.open(MoreSheet, { data, panelClass: 'more-sheet-panel', ariaLabel: 'More' });
+  }
 
   fullName(): string {
     const acc = this.account();

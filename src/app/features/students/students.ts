@@ -22,6 +22,7 @@ import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Pager } from '../../shared/pager';
+import { PhoneFilters } from '../../shared/phone-filters';
 import { IPlacement, PlacementFilter } from '../../shared/placement-filter';
 import { SkeletonTable } from '../../shared/skeleton';
 
@@ -255,7 +256,7 @@ export class StudentDialog {
   selector: 'app-students',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PlacementFilter, Pager, SkeletonTable, TitleCasePipe],
+  imports: [PlacementFilter, Pager, PhoneFilters, SkeletonTable, TitleCasePipe],
   templateUrl: './students.html',
 })
 export class Students implements OnInit {

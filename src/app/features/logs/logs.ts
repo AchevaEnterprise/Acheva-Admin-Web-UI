@@ -27,6 +27,7 @@ import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { personName } from '../../core/people';
 import { Pager } from '../../shared/pager';
+import { PhoneFilters } from '../../shared/phone-filters';
 import { SkeletonTable } from '../../shared/skeleton';
 import { TicketFormDialog } from './ticket-form-dialog';
 import {
@@ -50,7 +51,7 @@ const PAGE_SIZE = 20;
   selector: 'app-logs',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Pager, SkeletonTable],
+  imports: [DatePipe, Pager, PhoneFilters, SkeletonTable],
   templateUrl: './logs.html',
 })
 export class Logs implements OnInit {

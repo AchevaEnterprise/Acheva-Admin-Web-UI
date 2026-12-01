@@ -1,54 +1,101 @@
-<div class="shell" [class.shell--full-bleed]="fullBleed()">
-  <aside class="shell__sidebar">
-    <img src="icons/logos/acheva-letter.svg" alt="Acheva" class="shell__logo" />
-
-    <nav class="shell__nav">
-      @for (item of nav; track item.route) {
-        <a
-          class="shell__item"
-          [routerLink]="item.route"
-          routerLinkActive="shell__item--active"
-          #rla="routerLinkActive"
-          [attr.aria-label]="
-            item.route === '/support' && messaging.unreadTotal() > 0
-              ? item.label + ', ' + messaging.unreadTotal() + ' waiting on a reply'
-              : null
-          "
-        >
-          <img [src]="rla.isActive ? item.activeIcon : item.inactiveIcon" alt="" width="20" height="20" />
-          <span class="shell__item-label">{{ item.label }}</span>
-          @if (item.route === '/support' && messaging.unreadTotal() > 0) {
-            <span class="shell__badge" aria-hidden="true">
-              {{ messaging.unreadLabel() }}
-            </span>
-          }
-        </a>
-      }
-    </nav>
-
-    <button type="button" class="shell__logout" (click)="logout()">
-      <span aria-hidden="true">↩</span> Logout
-    </button>
-    <div class="shell__plane">
-      <img src="icons/menu/plane.svg" alt="" />
-    </div>
-  </aside>
-
-  <div class="shell__main">
-    <header class="shell__topbar">
-      <span class="acva-para-2 fw-600">Acheva</span>
-      <div class="shell__profile">
+@if (isMobile()) {
+  <!-- Phone (2026-11-30): a flex column the height of the visible screen —
+       top bar, the page, the tabs — so nothing scrolls under the bars. -->
+  <div class="m-shell">
+    @if (!hideChrome()) {
+      <header class="mbar">
+        @if (parent()) {
+          <button type="button" class="mbar__back" aria-label="Back" (click)="back()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6" /></svg>
+          </button>
+        }
+        <h1 class="mbar__title">{{ title() }}</h1>
         <app-notification-bell />
-        <div class="shell__avatar">{{ fullName().charAt(0) || 'A' }}</div>
-        <div>
-          <p class="acva-para-1 fw-600 m-0">{{ fullName() }}</p>
-          <p class="acva-caption text-neutral-500 m-0">Super Admin</p>
-        </div>
-      </div>
-    </header>
+      </header>
+    }
 
-    <main class="shell__content">
+    <main class="m-shell__content" [class.m-shell__content--full-bleed]="fullBleed()">
       <router-outlet />
     </main>
+
+    @if (!hideChrome()) {
+      <nav class="tabs" aria-label="Main">
+        @for (item of tabs(); track item.route) {
+          <a class="tabs__tab" [routerLink]="item.route" routerLinkActive="tabs__tab--on" #rla="routerLinkActive"
+             [attr.aria-current]="rla.isActive ? 'page' : null">
+            <span class="tabs__pill">
+              <span class="tabs__icon" [style.--icon]="'url(' + item.inactiveIcon + ')'" aria-hidden="true"></span>
+              @if (item.route === '/support' && messaging.unreadTotal() > 0) {
+                <span class="tabs__badge">{{ messaging.unreadLabel() }}</span>
+              }
+            </span>
+            <span class="tabs__label">{{ item.label }}</span>
+          </a>
+        }
+        <button type="button" class="tabs__tab" [class.tabs__tab--on]="moreOn()" aria-haspopup="dialog" (click)="openMore()">
+          <span class="tabs__pill">
+            <svg class="tabs__dots" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+            </svg>
+          </span>
+          <span class="tabs__label">More</span>
+        </button>
+      </nav>
+    }
   </div>
-</div>
+} @else {
+  <div class="shell" [class.shell--full-bleed]="fullBleed()">
+    <aside class="shell__sidebar">
+      <img src="icons/logos/acheva-letter.svg" alt="Acheva" class="shell__logo" />
+
+      <nav class="shell__nav">
+        @for (item of nav; track item.route) {
+          <a
+            class="shell__item"
+            [routerLink]="item.route"
+            routerLinkActive="shell__item--active"
+            #rla="routerLinkActive"
+            [attr.aria-label]="
+              item.route === '/support' && messaging.unreadTotal() > 0
+                ? item.label + ', ' + messaging.unreadTotal() + ' waiting on a reply'
+                : null
+            "
+          >
+            <img [src]="rla.isActive ? item.activeIcon : item.inactiveIcon" alt="" width="20" height="20" />
+            <span class="shell__item-label">{{ item.label }}</span>
+            @if (item.route === '/support' && messaging.unreadTotal() > 0) {
+              <span class="shell__badge" aria-hidden="true">
+                {{ messaging.unreadLabel() }}
+              </span>
+            }
+          </a>
+        }
+      </nav>
+
+      <button type="button" class="shell__logout" (click)="logout()">
+        <span aria-hidden="true">↩</span> Logout
+      </button>
+      <div class="shell__plane">
+        <img src="icons/menu/plane.svg" alt="" />
+      </div>
+    </aside>
+
+    <div class="shell__main">
+      <header class="shell__topbar">
+        <span class="acva-para-2 fw-600">Acheva</span>
+        <div class="shell__profile">
+          <app-notification-bell />
+          <div class="shell__avatar">{{ fullName().charAt(0) || 'A' }}</div>
+          <div>
+            <p class="acva-para-1 fw-600 m-0">{{ fullName() }}</p>
+            <p class="acva-caption text-neutral-500 m-0">Super Admin</p>
+          </div>
+        </div>
+      </header>
+
+      <main class="shell__content">
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+}

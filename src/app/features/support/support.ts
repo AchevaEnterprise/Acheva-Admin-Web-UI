@@ -4,6 +4,7 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import { DatePipe } from '@angular/common';
 
 import { Skeleton } from '../../shared/skeleton';
 import { ToastService } from '../../core/services/toast.service';
+import { ViewportService } from '../../core/services/viewport';
 import { ChatThread } from './chat-thread';
 import {
   IConversationSummary,
@@ -49,6 +51,8 @@ export class Support implements OnInit {
   private readonly messaging = inject(MessagingService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly viewport = inject(ViewportService);
+  readonly isMobile = this.viewport.isMobile;
 
   readonly tickets = signal<IConversationSummary[]>([]);
   readonly messages = signal<IMessage[]>([]);
@@ -77,6 +81,19 @@ export class Support implements OnInit {
   readonly waiting = computed(
     () => this.tickets().filter((t) => t.unread > 0).length
   );
+
+  constructor() {
+    // Phone: an open ticket takes the whole screen, composer at the foot,
+    // so the bars step aside — and come back when it closes.
+    effect(() => this.viewport.hideChrome.set(this.isMobile() && !!this.active()));
+    this.destroyRef.onDestroy(() => this.viewport.hideChrome.set(false));
+  }
+
+  /** Phone: back from a ticket to the queue. */
+  closeTicket(): void {
+    this.active.set(null);
+    this.messaging.setActiveConversation(null);
+  }
 
   ngOnInit(): void {
     this.loadQueue();

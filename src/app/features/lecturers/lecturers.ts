@@ -28,6 +28,7 @@ import {
 } from '../../core/people';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Pager } from '../../shared/pager';
+import { PhoneFilters } from '../../shared/phone-filters';
 import { IPlacement, PlacementFilter } from '../../shared/placement-filter';
 import { SkeletonTable } from '../../shared/skeleton';
 
@@ -151,7 +152,7 @@ export class LecturerDialog {
   selector: 'app-lecturers',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, PlacementFilter, Pager, SkeletonTable],
+  imports: [DatePipe, PlacementFilter, Pager, PhoneFilters, SkeletonTable],
   templateUrl: './lecturers.html',
 })
 export class Lecturers implements OnInit {

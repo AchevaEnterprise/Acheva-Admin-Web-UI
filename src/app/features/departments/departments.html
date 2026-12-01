@@ -53,8 +53,8 @@
         @for (department of departments(); track department._id) {
           <tr>
             <td class="fw-600">{{ department.name }}</td>
-            <td>{{ department.code || '—' }}</td>
-            <td>
+            <td data-label="Code">{{ department.code || '—' }}</td>
+            <td data-label="Levels">
               @if (levelsLabel(department); as label) {
                 {{ label }}
               } @else {
@@ -83,7 +83,7 @@
                 </button>
               </div>
             </td>
-            <td>
+            <td class="adm-aside">
               <span
                 class="adm-chip"
                 [class.adm-chip--active]="department.isActive !== false"
@@ -92,7 +92,7 @@
                 {{ department.isActive === false ? 'Disabled' : 'Active' }}
               </span>
             </td>
-            <td>
+            <td class="adm-row-actions">
               <button type="button" class="adm-icon-btn" aria-label="Edit department" (click)="edit(department)">✏️</button>
               <button
                 type="button"
