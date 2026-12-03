@@ -343,26 +343,34 @@ body {
   }
 
   // Pinned to the foot of the scroll area so Create is always reachable,
-  // however long the form gets.
+  // however long the form gets. It reaches into the dialog's padding on
+  // three sides and wears the dialog's own colour, so it reads as the
+  // dialog's foot — not a white strip laid inside it — and nothing that
+  // scrolls beneath it shows around its edges. `bottom` cancels the
+  // dialog's 28px padding, which a sticky offset is measured inside of.
   .adm-dialog__actions {
     position: sticky;
     bottom: -28px;
     display: flex;
     justify-content: flex-end;
     gap: 12px;
-    margin-top: 24px;
-    padding: 16px 0 0;
-    background: #fff;
-    box-shadow: 0 -8px 12px -8px rgb(0 0 0 / 12%);
+    margin: 24px -28px -28px;
+    padding: 16px 28px 28px;
+    border-top: 1px solid #eef0f3;
+    background: var(--mat-dialog-container-color, var(--mat-sys-surface, #fff));
   }
 }
 
-// Radio groups for the choices a lecturer must not miss. Deliberately not a
+// Radio cards for the choices a lecturer must not miss. Deliberately not a
 // select: a dropdown hides that a choice exists at all, so someone who does
 // not know to look never changes it. Every option is on screen at once.
+//
+// Each card is a <label> inside `.adm-dialog`, whose `label` rule stacks its
+// children in a column — that is what stood the radio on top of its text.
+// `.adm-choice .adm-choice__opt` outranks it.
 .adm-choice {
   border: 0;
-  margin: 14px 0 0;
+  margin: 20px 0 0;
   padding: 0;
   min-width: 0;
 
@@ -373,52 +381,83 @@ body {
     color: #374151;
 
     small {
+      margin-left: 2px;
       font-weight: 400;
       color: #6b7280;
     }
   }
 
   mat-radio-group {
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: 8px;
   }
 
-  &__opt {
-    display: flex;
-    // Centred rather than offset by a magic padding: Material's radio has its
-    // own touch target whose height we should not hard-code against.
-    align-items: center;
-    gap: 4px;
+  .adm-choice__opt {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 12px;
     margin: 0;
-    padding: 10px 12px 10px 4px;
+    padding: 12px 14px;
     border: 1px solid #e5e7eb;
     border-radius: 8px;
+    background: #fff;
     cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 
-    &:hover { border-color: #bfdbfe; background: #f8fbff; }
+    &:hover { border-color: #77bbff; }
 
-    span {
+    // The chosen card: brand blue on its tint. The inset shadow thickens the
+    // border to 2px without moving the text.
+    &:has(input:checked) {
+      border-color: #2793ff;
+      background: rgb(119 187 255 / 10%);
+      box-shadow: inset 0 0 0 1px #2793ff;
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid rgb(39 147 255 / 35%);
+      outline-offset: 2px;
+    }
+
+    > span {
       display: flex;
       flex-direction: column;
       gap: 2px;
       min-width: 0;
     }
+  }
 
-    // Matches `.adm-dialog label` — the form's own label weight. Hierarchy
-    // against the hint below comes from size and colour, not extra weight.
-    .adm-choice__title {
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: #111827;
-    }
+  // Material's radio trimmed to its 20px circle, so it sits on the title's
+  // first line instead of floating in a 40px touch box — the whole card is
+  // the target. Brand blue when chosen.
+  mat-radio-button {
+    --mat-radio-state-layer-size: 20px;
+    --mat-radio-selected-icon-color: #2793ff;
+    --mat-radio-selected-hover-icon-color: #2793ff;
+    --mat-radio-selected-focus-icon-color: #2793ff;
+    --mat-radio-selected-pressed-icon-color: #2793ff;
+    --mat-radio-unselected-icon-color: #9ca3af;
+    --mat-radio-unselected-hover-icon-color: #6b7280;
+    --mat-radio-unselected-focus-icon-color: #6b7280;
 
-    .adm-choice__hint {
-      font-size: 0.75rem;
-      font-weight: 400;
-      line-height: 1.45;
-      color: #6b7280;
-    }
+    margin-top: 1px;
+
+    .mdc-label { display: none; }
+  }
+
+  .adm-choice__title {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #111827;
+  }
+
+  .adm-choice__hint {
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.45;
+    color: #6b7280;
   }
 }
 
