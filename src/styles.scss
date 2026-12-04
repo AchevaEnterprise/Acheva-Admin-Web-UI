@@ -361,6 +361,96 @@ body {
   }
 }
 
+// The name on a payout account, filled in by the bank as the number is typed
+// (school-fees payout dialog). Read-only, the height of an input, tinted to
+// say who filled it in. Same design as the staff portal's payout page.
+.sf-name {
+  &__box {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #f7f9fb;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  &__box--found {
+    flex-wrap: nowrap;
+    border-color: #bcdcff;
+    background: rgb(119 187 255 / 10%);
+  }
+
+  &__box--problem {
+    border-color: #f3c4c4;
+    background: #fff6f6;
+    color: #8a1f1f;
+  }
+
+  &__icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+
+    circle { fill: #2793ff; }
+
+    path {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__value {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: #111827;
+    overflow-wrap: anywhere;
+  }
+
+  &__note { font-size: 0.75rem; color: #4a6076; }
+  &__muted { color: #6b7280; }
+
+  &__spinner {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #bcdcff;
+    border-top-color: #2793ff;
+    border-radius: 50%;
+    animation: sf-name-spin 0.8s linear infinite;
+  }
+
+  &__retry {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 500;
+    color: #2793ff;
+    cursor: pointer;
+
+    &:hover { text-decoration: underline; }
+  }
+}
+
+@keyframes sf-name-spin {
+  to { transform: rotate(360deg); }
+}
+
 // Radio cards for the choices a lecturer must not miss. Deliberately not a
 // select: a dropdown hides that a choice exists at all, so someone who does
 // not know to look never changes it. Every option is on screen at once.
