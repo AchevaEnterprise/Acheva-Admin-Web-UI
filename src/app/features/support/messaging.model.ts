@@ -24,6 +24,15 @@ export interface ILastMessage {
   readonly mine?: boolean;
   /** Whether the other side has read it. Always false on an announcement. */
   readonly read?: boolean;
+  /**
+   * Local-only, while my newest message is still on its way (`pending`) or
+   * did not send (`failed`). `localId` names the bubble it came from, so the
+   * row settles with that bubble and not with some later one. See
+   * `inbox-sync.ts`.
+   */
+  readonly pending?: boolean;
+  readonly failed?: boolean;
+  readonly localId?: string;
 }
 
 /** One row of the inbox. Deliberately small — no participants array. */

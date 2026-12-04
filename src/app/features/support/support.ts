@@ -21,6 +21,16 @@ import {
   IStreamEvent,
 } from './messaging.model';
 import { MessagingService } from './messaging.service';
+import {
+  appendMessage,
+  lastMessageFrom,
+  mergeInbox,
+  mergeThread,
+  messageFrom,
+  settleLastMessage,
+  settleMessage,
+  withLastMessage,
+} from './inbox-sync';
 import { listTimestamp } from './message-day';
 import { readablePreview } from './readable-text';
 
@@ -103,17 +113,36 @@ export class Support implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.onStreamEvent(event));
 
+    // The stream was down, or the tab was away: refetch the queue and the
+    // open ticket.
+    this.messaging.resync$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.loadQueue();
+        const open = this.active();
+        if (open) this.loadThread(open.id);
+      });
+
     this.destroyRef.onDestroy(() => this.messaging.setActiveConversation(null));
   }
 
+  /** Only the newest queue request may write the list; see the staff inbox. */
+  private queueRequest = 0;
+
   private loadQueue(): void {
+    const request = ++this.queueRequest;
     this.messaging
       .inbox()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (resp) => {
+          if (request !== this.queueRequest) return;
           this.tickets.set(
-            resp.data.conversations.filter((c) => c.kind === 'SUPPORT')
+            mergeInbox(
+              this.tickets(),
+              resp.data.conversations.filter((c) => c.kind === 'SUPPORT'),
+              this.active()?.id ?? null
+            )
           );
           this.loadingQueue.set(false);
         },
@@ -126,25 +155,44 @@ export class Support implements OnInit {
     this.messaging.setActiveConversation(ticket.id);
     this.loadingThread.set(true);
     this.messages.set([]);
+    this.loadThread(ticket.id);
+    // The pill goes now; the server is told once, when the ticket has loaded.
+    this.zeroUnread(ticket.id);
+  }
 
+  /**
+   * Fetch the open ticket. A resync lays the fresh page over what is on
+   * screen, keeping replies still sending; a reply for a ticket no longer
+   * open is dropped.
+   */
+  private loadThread(conversationId: string): void {
     this.messaging
-      .thread(ticket.id)
+      .thread(conversationId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (resp) => {
-          this.messages.set([...resp.data.messages].reverse());
+          if (this.active()?.id !== conversationId) return;
+          const fresh = [...resp.data.messages].reverse();
+          this.messages.update((rows) => mergeThread(rows, fresh));
           this.loadingThread.set(false);
+          if (resp.data.conversation.unread > 0) this.clearUnread(conversationId);
         },
-        error: () => this.loadingThread.set(false),
+        error: () => {
+          if (this.active()?.id === conversationId) this.loadingThread.set(false);
+        },
       });
+  }
 
-    if (ticket.unread > 0) this.clearUnread(ticket.id);
+  private zeroUnread(conversationId: string): void {
+    this.tickets.update((rows) =>
+      rows.map((row) =>
+        row.id === conversationId && row.unread > 0 ? { ...row, unread: 0 } : row
+      )
+    );
   }
 
   private clearUnread(conversationId: string): void {
-    this.tickets.update((rows) =>
-      rows.map((row) => (row.id === conversationId ? { ...row, unread: 0 } : row))
-    );
+    this.zeroUnread(conversationId);
     this.messaging
       .markRead(conversationId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -156,6 +204,7 @@ export class Support implements OnInit {
     if (!body || !ticket) return;
 
     const localId = `pending-${Date.now()}`;
+    const at = new Date().toISOString();
     this.messages.update((rows) => [
       ...rows,
       {
@@ -164,21 +213,30 @@ export class Support implements OnInit {
         kind: 'TEXT',
         sender: null,
         mine: true,
-        createdAt: new Date().toISOString(),
+        createdAt: at,
         pending: true,
         read: false,
       },
     ]);
+    // The row moves with the bubble, not a round trip later.
+    this.tickets.update((rows) =>
+      withLastMessage(
+        rows,
+        ticket.id,
+        { preview: body, at, sender: null, mine: true, read: false, pending: true, localId },
+        'keep'
+      )
+    );
 
     this.messaging
       .send(ticket.id, body)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (resp) => {
-          this.messages.update((rows) =>
-            rows.map((row) => (row.id === localId ? resp.data : row))
+          this.messages.update((rows) => settleMessage(rows, localId, resp.data));
+          this.tickets.update((rows) =>
+            settleLastMessage(rows, ticket.id, localId, resp.data)
           );
-          this.bump(ticket.id, body);
         },
         error: () => {
           this.messages.update((rows) =>
@@ -186,28 +244,12 @@ export class Support implements OnInit {
               row.id === localId ? { ...row, pending: false, failed: true } : row
             )
           );
+          this.tickets.update((rows) =>
+            settleLastMessage(rows, ticket.id, localId, null)
+          );
           this.toast.error('That reply did not send. Check your connection.');
         },
       });
-  }
-
-  private bump(conversationId: string, preview: string): void {
-    this.tickets.update((rows) => {
-      const found = rows.find((row) => row.id === conversationId);
-      if (!found) return rows;
-      const updated: IConversationSummary = {
-        ...found,
-        lastMessage: {
-          preview,
-          at: new Date().toISOString(),
-          sender: null,
-          mine: true,
-          read: false,
-        },
-        updatedAt: new Date().toISOString(),
-      };
-      return [updated, ...rows.filter((row) => row.id !== conversationId)];
-    });
   }
 
   private onStreamEvent(event: IStreamEvent): void {
@@ -223,49 +265,26 @@ export class Support implements OnInit {
 
     if (event.type !== 'message:new') return;
 
-    const { conversationId, body, preview } = event.payload;
-
-    if (this.active()?.id === conversationId) {
-      this.messages.update((rows) => [
-        ...rows,
-        {
-          id: event.payload.messageId ?? `live-${Date.now()}`,
-          body: body ?? preview ?? '',
-          kind: 'TEXT',
-          sender: event.payload.sender ?? null,
-          mine: false,
-          createdAt: event.payload.createdAt ?? new Date().toISOString(),
-        },
-      ]);
-      this.clearUnread(conversationId);
-      return;
-    }
+    const { conversationId } = event.payload;
 
     // A ticket this session has not seen is a NEW one — refetch rather than
     // invent a row, so it arrives with the requester's real name attached.
-    const known = this.tickets().some((t) => t.id === conversationId);
-    if (!known) {
+    if (!this.tickets().some((t) => t.id === conversationId)) {
       this.loadQueue();
       return;
     }
 
-    this.tickets.update((rows) => {
-      const found = rows.find((row) => row.id === conversationId);
-      if (!found) return rows;
-      const updated: IConversationSummary = {
-        ...found,
-        unread: found.unread + 1,
-        lastMessage: {
-          preview: body ?? preview ?? '',
-          at: new Date().toISOString(),
-          sender: event.payload.sender ?? null,
-          mine: false,
-          read: false,
-        },
-        updatedAt: new Date().toISOString(),
-      };
-      return [updated, ...rows.filter((row) => row.id !== conversationId)];
-    });
+    // The open ticket gets the bubble AND its row moves with it; any other
+    // ticket moves up with one more unread.
+    const isOpen = this.active()?.id === conversationId;
+    this.tickets.update((rows) =>
+      withLastMessage(rows, conversationId, lastMessageFrom(event), isOpen ? 'clear' : 'add')
+    );
+
+    if (isOpen) {
+      this.messages.update((rows) => appendMessage(rows, messageFrom(event)));
+      this.clearUnread(conversationId);
+    }
   }
 
   private applyReadReceipt(event: IStreamEvent): void {

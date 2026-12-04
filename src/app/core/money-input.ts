@@ -1,5 +1,6 @@
 /**
- * Typing money (2026-11-11): commas appear as the amount is typed, and the
+ * Typing money (2026-11-11, every money box since 2026-12-04 through
+ * `MoneyInputDirective`): commas appear as the amount is typed, and the
  * amount is read back in words beneath the box — "₦1,250,000" is easy to
  * mistype by a zero, "One million, two hundred and fifty thousand naira" is
  * not. Amounts here are naira as typed; `toKobo` (which ignores commas) is
@@ -18,6 +19,18 @@ export function formatNairaInput(raw: string): string {
   const whole = wholeDigits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   if (fraction === null) return whole;
   return `${whole || '0'}.${fraction}`;
+}
+
+/**
+ * Kobo as a money box shows it: `3750050` → `'37,500.50'`, `1000000` →
+ * `'10,000'`. For filling a box from a saved amount, so it reads the same as
+ * one just typed. Integer arithmetic only — never `kobo / 100` printed.
+ */
+export function nairaInputValue(kobo: number | null | undefined): string {
+  if (!kobo || !Number.isInteger(kobo) || kobo < 0) return '';
+  const fraction = kobo % 100;
+  const whole = String((kobo - fraction) / 100).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fraction ? `${whole}.${String(fraction).padStart(2, '0')}` : whole;
 }
 
 /**
