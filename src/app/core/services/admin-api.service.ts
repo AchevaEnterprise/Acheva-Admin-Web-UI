@@ -308,6 +308,14 @@ export class AdminApiService {
     return this.http.get<IAPIResponse<IBank[]>>(`${this.base}/banks`);
   }
 
+  /** The name on an account, as the bank has it (Paystack). */
+  resolveAccount(body: {
+    bankCode: string;
+    accountNumber: string;
+  }): Observable<IAPIResponse<{ accountName: string }>> {
+    return this.http.post<IAPIResponse<{ accountName: string }>>(`${this.base}/accounts/resolve`, body);
+  }
+
   // ── Curriculum ────────────────────────────────────────────────────────────
 
   curriculum(

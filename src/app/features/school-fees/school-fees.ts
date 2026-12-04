@@ -19,7 +19,22 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { finalize } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  Observable,
+  Subject,
+  catchError,
+  concat,
+  distinctUntilChanged,
+  finalize,
+  map,
+  merge,
+  of,
+  startWith,
+  switchMap,
+  timer,
+} from 'rxjs';
 
 import { WIDE_DIALOG } from '../../core/dialog';
 import {
@@ -42,6 +57,14 @@ const feeKey = (department: string, level: string, option: string | null): strin
 
 // ─── Payout account dialog ────────────────────────────────────────────────────
 
+/** The name on the account, as far as the bank has told us. */
+type NameLookup =
+  | { readonly state: 'idle' }
+  | { readonly state: 'checking' }
+  | { readonly state: 'found'; readonly key: string; readonly name: string }
+  | { readonly state: 'not-found' }
+  | { readonly state: 'failed'; readonly reason: string };
+
 export interface IAccountDialogData {
   readonly schoolId: string;
   readonly schoolName: string;
@@ -51,6 +74,10 @@ export interface IAccountDialogData {
 /**
  * The university's one payout account. Paystack confirms the holder's name;
  * the account becomes a subaccount every school-fee payment is routed to.
+ *
+ * The name appears under the number as soon as the bank and ten digits are
+ * in (2026-12-03), so the account is checked before Save, not after. Same
+ * lookup as the Head's payout page in the staff portal.
  */
 @Component({
   selector: 'app-school-fee-account',
@@ -78,12 +105,46 @@ export interface IAccountDialogData {
         <span class="adm-field__label">Account number</span>
         <input class="adm-input" formControlName="accountNumber" inputmode="numeric" maxlength="10" placeholder="10 digits" />
       </label>
-      <p class="acva-caption text-neutral-500 m-0">
-        Paystack confirms the account holder’s name — it is shown as the bank has it, not as typed.
-      </p>
+      <div class="adm-field">
+        <span class="adm-field__label">Account name</span>
+        <div class="sf-name" aria-live="polite">
+          @if (resolvedName(); as name) {
+            <div class="sf-name__box sf-name__box--found">
+              <svg class="sf-name__icon" viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="10" cy="10" r="10" />
+                <path d="M5.8 10.3l2.7 2.7 5.7-5.9" />
+              </svg>
+              <span class="sf-name__text">
+                <span class="sf-name__value">{{ name }}</span>
+                <span class="sf-name__note">The name on the account, from the bank</span>
+              </span>
+            </div>
+          } @else if (lookup().state === 'checking') {
+            <div class="sf-name__box">
+              <span class="sf-name__spinner" aria-hidden="true"></span>
+              <span class="sf-name__muted">Finding the name on this account…</span>
+            </div>
+          } @else if (lookup().state === 'not-found') {
+            <div class="sf-name__box sf-name__box--problem">
+              No account with this number at {{ bankName() }}. Check the number and the bank.
+            </div>
+          } @else if (failedBecause()) {
+            <div class="sf-name__box sf-name__box--problem">
+              <span>{{ failedBecause() }}</span>
+              <button type="button" class="sf-name__retry" (click)="retry$.next()">Try again</button>
+            </div>
+          } @else {
+            <div class="sf-name__box">
+              <span class="sf-name__muted">
+                Choose the bank and enter the 10-digit number — the name on the account appears here.
+              </span>
+            </div>
+          }
+        </div>
+      </div>
       <div class="adm-dialog__actions">
         <button type="button" class="adm-btn adm-btn--outline" (click)="ref.close()">Cancel</button>
-        <button type="submit" class="adm-btn" [disabled]="form.invalid || saving()">
+        <button type="submit" class="adm-btn" [disabled]="!resolvedName() || saving()">
           {{ saving() ? 'Confirming with Paystack…' : 'Save account' }}
         </button>
       </div>
@@ -98,6 +159,21 @@ export class SchoolFeeAccountDialog implements OnInit {
 
   readonly banks = signal<IBank[]>([]);
   readonly saving = signal(false);
+  readonly lookup = signal<NameLookup>({ state: 'idle' });
+  readonly retry$ = new Subject<void>();
+  private readonly bankCode = signal(this.data.account?.bankCode ?? '');
+
+  readonly resolvedName = computed(() => {
+    const lookup = this.lookup();
+    return lookup.state === 'found' ? lookup.name : null;
+  });
+  readonly failedBecause = computed(() => {
+    const lookup = this.lookup();
+    return lookup.state === 'failed' ? lookup.reason : null;
+  });
+  readonly bankName = computed(
+    () => this.banks().find((bank) => bank.bankCode === this.bankCode())?.bankName ?? 'that bank',
+  );
 
   readonly form = new FormGroup({
     bankCode: new FormControl(this.data.account?.bankCode ?? '', {
@@ -110,6 +186,30 @@ export class SchoolFeeAccountDialog implements OnInit {
     }),
   });
 
+  constructor() {
+    // `switchMap` drops an answer for details no longer on screen, so a slow
+    // reply never puts one name under another number.
+    const details$ = this.form.valueChanges.pipe(
+      startWith(null),
+      map(() => this.details()),
+      distinctUntilChanged(),
+    );
+    merge(details$, this.retry$.pipe(map(() => this.details())))
+      .pipe(
+        switchMap((key) => {
+          this.bankCode.set(this.form.controls.bankCode.value);
+          if (!key) return of<NameLookup>({ state: 'idle' });
+          const saved = this.data.account;
+          if (saved?.verified && `${saved.bankCode}|${saved.accountNumber}` === key) {
+            return of<NameLookup>({ state: 'found', key, name: saved.accountName });
+          }
+          return concat(of<NameLookup>({ state: 'checking' }), timer(250).pipe(switchMap(() => this.ask(key))));
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((lookup) => this.lookup.set(lookup));
+  }
+
   ngOnInit(): void {
     this.api.banks().subscribe({
       next: (resp) => this.banks.set(resp.data ?? []),
@@ -117,8 +217,37 @@ export class SchoolFeeAccountDialog implements OnInit {
     });
   }
 
+  /** `bankCode|accountNumber` once both are complete, else null. */
+  private details(): string | null {
+    const { bankCode, accountNumber } = this.form.getRawValue();
+    return bankCode && /^\d{10}$/.test(accountNumber.trim()) ? `${bankCode}|${accountNumber.trim()}` : null;
+  }
+
+  private ask(key: string): Observable<NameLookup> {
+    const [bankCode, accountNumber] = key.split('|');
+    return this.api.resolveAccount({ bankCode, accountNumber }).pipe(
+      map((resp): NameLookup => ({ state: 'found', key, name: resp.data.accountName })),
+      // 400 is the bank's answer — no such account; anything else is us
+      // failing to ask, which "Try again" can fix.
+      catchError((err: HttpErrorResponse) =>
+        of<NameLookup>(
+          err.status === 400
+            ? { state: 'not-found' }
+            : {
+                state: 'failed',
+                // The server's own words for a 503 (e.g. Paystack's test-mode limit).
+                reason:
+                  err.status === 503 && typeof err.error?.message === 'string'
+                    ? err.error.message
+                    : 'Couldn’t reach the bank to confirm the name.',
+              },
+        ),
+      ),
+    );
+  }
+
   save(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid || !this.resolvedName()) return;
     this.saving.set(true);
     this.api
       .setSchoolFeeAccount({ schoolId: this.data.schoolId, ...this.form.getRawValue() })
