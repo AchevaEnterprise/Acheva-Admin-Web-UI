@@ -14,7 +14,9 @@ import {
 } from '@angular/forms';
 import { finalize } from 'rxjs';
 
-import { formatNaira, toKobo, toNaira } from '../../core/naira';
+import { formatNaira, toKobo } from '../../core/naira';
+import { nairaInputValue } from '../../core/money-input';
+import { MoneyInputDirective } from '../../shared/money-input.directive';
 import { IPlatformSettings } from '../../core/models/admin.model';
 import { PlatformSettingsService } from '../../core/services/platform-settings.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -42,7 +44,7 @@ import { ToastService } from '../../core/services/toast.service';
   selector: 'app-fees',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MoneyInputDirective],
   templateUrl: './fees.html',
 })
 export class Fees implements OnInit {
@@ -54,12 +56,14 @@ export class Fees implements OnInit {
   readonly current = signal<IPlatformSettings | null>(null);
 
   /** A mirror of the form, so the worked example recomputes as you type. */
-  readonly duesFee = signal(0);
+  readonly duesFee = signal('');
 
   readonly form = new FormGroup({
-    duesPlatformFeeNaira: new FormControl(0, {
+    // Text with commas ("1,000"), read into kobo by `toKobo`. No negative
+    // can be typed: the money box keeps digits and one decimal point.
+    duesPlatformFeeNaira: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0)],
+      validators: [Validators.required],
     }),
   });
 
@@ -82,7 +86,7 @@ export class Fees implements OnInit {
 
   ngOnInit(): void {
     this.form.valueChanges.subscribe((value) => {
-      this.duesFee.set(Number(value.duesPlatformFeeNaira) || 0);
+      this.duesFee.set(value.duesPlatformFeeNaira ?? '');
     });
 
     this.load();
@@ -97,7 +101,8 @@ export class Fees implements OnInit {
           const settings = resp.data;
           this.current.set(settings);
           this.form.patchValue({
-            duesPlatformFeeNaira: toNaira(settings.duesPlatformFeeKobo),
+            // A fee of nothing still reads "0", not an empty box.
+            duesPlatformFeeNaira: nairaInputValue(settings.duesPlatformFeeKobo) || '0',
           });
         },
         error: () => this.toast.error('Could not load the fee settings.'),

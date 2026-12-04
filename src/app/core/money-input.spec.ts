@@ -1,5 +1,11 @@
 import { toKobo } from './naira';
-import { caretAfterFormat, formatNairaInput, nairaInWords, numberInWords } from './money-input';
+import {
+  caretAfterFormat,
+  formatNairaInput,
+  nairaInputValue,
+  nairaInWords,
+  numberInWords,
+} from './money-input';
 
 describe('formatNairaInput', () => {
   it('adds commas as a fee is typed', () => {
@@ -52,5 +58,30 @@ describe('amounts in words', () => {
 
   it('says nothing for nothing typed', () => {
     expect(nairaInWords(0)).toBe('');
+  });
+});
+
+describe('nairaInputValue — a saved amount, as the box shows it', () => {
+  it('groups the naira and keeps kobo only when there are some', () => {
+    expect(nairaInputValue(1000000)).toBe('10,000');
+    expect(nairaInputValue(3750050)).toBe('37,500.50');
+    expect(nairaInputValue(125000005)).toBe('1,250,000.05');
+    expect(nairaInputValue(100)).toBe('1');
+  });
+
+  it('is empty for nothing, and never invents a fraction', () => {
+    expect(nairaInputValue(0)).toBe('');
+    expect(nairaInputValue(null)).toBe('');
+    expect(nairaInputValue(10.5)).toBe('');
+  });
+
+  it('round-trips through toKobo exactly', () => {
+    for (const kobo of [1, 99, 100, 3750050, 999999999999]) {
+      expect(toKobo(nairaInputValue(kobo))).toBe(kobo);
+    }
+  });
+
+  it('is what typing the same amount produces', () => {
+    expect(formatNairaInput('37500.50')).toBe(nairaInputValue(3750050));
   });
 });

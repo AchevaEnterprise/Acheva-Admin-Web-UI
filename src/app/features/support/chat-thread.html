@@ -82,9 +82,13 @@
     <button
       type="submit"
       class="composer__send acva-para-1"
+      aria-label="Send message"
       [disabled]="!draft().trim()"
     >
-      Send
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.4 20.4 21.85 12.5a.55.55 0 0 0 0-1L3.4 3.6a.55.55 0 0 0-.76.62L4.6 11l8.9 1-8.9 1-1.96 6.78a.55.55 0 0 0 .76.62z" />
+      </svg>
+      <span class="composer__send-label">Send</span>
     </button>
   </form>
 }

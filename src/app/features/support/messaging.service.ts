@@ -21,6 +21,22 @@ import {
 /** Backoff between reconnect attempts, in ms. Caps rather than growing forever. */
 const RECONNECT_STEPS = [1000, 2000, 5000, 10000, 20000];
 
+/**
+ * Silence this long on a stream whose server sends heartbeats (every 25 s)
+ * means the line is dead without having said so — a laptop asleep, Wi-Fi
+ * swapped for mobile data. The reader gets no error and no end in that case;
+ * without this it waits forever and the page never updates again.
+ */
+const STALE_AFTER_MS = 60_000;
+const WATCHDOG_EVERY_MS = 10_000;
+
+/**
+ * A tab away at least this long refetches when it comes back. The stream
+ * only carries what OTHER people do, so a message sent from this person's
+ * phone never reaches their laptop's open tab any other way.
+ */
+const RESYNC_AFTER_HIDDEN_MS = 30_000;
+
 @Injectable({ providedIn: 'root' })
 export class MessagingService {
   private readonly http = inject(HttpClient);
@@ -41,6 +57,19 @@ export class MessagingService {
    */
   private readonly events = new Subject<IStreamEvent>();
   readonly stream$ = this.events.asObservable();
+
+  /**
+   * "What is on screen may be out of date — fetch it again."
+   *
+   * Fires every time the stream (re)connects — whatever was published while
+   * it was down, or before it first opened, was never delivered — and when
+   * the tab comes back after a while away. A page showing an inbox or a
+   * thread refetches it; REST is the source of truth, and this is what makes
+   * "a dropped stream costs freshness, never data" true in practice rather
+   * than only after a reload.
+   */
+  private readonly resyncs = new Subject<void>();
+  readonly resync$ = this.resyncs.asObservable();
 
   /** Open tickets waiting on the desk. */
   readonly unreadTotal = signal(0);
@@ -64,6 +93,13 @@ export class MessagingService {
   private abort: AbortController | null = null;
   private attempt = 0;
   private started = false;
+  /** How many times the stream has opened this session. */
+  private connections = 0;
+  /** When the stream last delivered anything at all, pings included. */
+  private lastHeardAt = 0;
+  /** Whether this server sends heartbeats — an older one is quiet, not dead. */
+  private heartbeat = false;
+  private hiddenAt: number | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => this.stop());
@@ -77,6 +113,8 @@ export class MessagingService {
     this.started = true;
     this.refreshUnread();
     this.connect((event) => this.events.next(event));
+    window.addEventListener('online', this.onOnline);
+    document.addEventListener('visibilitychange', this.onVisibility);
   }
 
   /** Tear down on sign-out, so the next session does not inherit a count. */
@@ -84,7 +122,44 @@ export class MessagingService {
     this.started = false;
     this.activeConversationId = null;
     this.unreadTotal.set(0);
+    this.connections = 0;
+    window.removeEventListener('online', this.onOnline);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.disconnect();
+  }
+
+  /** Back online: reconnect now rather than at the end of a backoff wait. */
+  private readonly onOnline = (): void => this.reconnectNow();
+
+  /**
+   * The tab came back. If the line went quiet while it was away (the machine
+   * slept), reconnect now — the reconnect refetches. Otherwise refetch anyway
+   * after a long absence: what this person sent from another device never
+   * comes down their own stream.
+   */
+  private readonly onVisibility = (): void => {
+    if (document.visibilityState === 'hidden') {
+      this.hiddenAt = Date.now();
+      return;
+    }
+    const away = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
+    this.hiddenAt = null;
+
+    const silent = Date.now() - this.lastHeardAt > STALE_AFTER_MS;
+    if (!this.live() || (this.heartbeat && silent)) {
+      this.reconnectNow();
+      return;
+    }
+    if (away >= RESYNC_AFTER_HIDDEN_MS) {
+      this.refreshUnread();
+      this.resyncs.next();
+    }
+  };
+
+  private reconnectNow(): void {
+    if (!this.started) return;
+    this.attempt = 0;
+    this.connect((event) => this.events.next(event));
   }
 
   setActiveConversation(conversationId: string | null): void {
@@ -188,6 +263,7 @@ export class MessagingService {
   ): Promise<void> {
     const controller = new AbortController();
     this.abort = controller;
+    let watchdog: ReturnType<typeof setInterval> | undefined;
 
     try {
       const response = await fetch(`${this.baseUrl}/stream`, {
@@ -204,15 +280,32 @@ export class MessagingService {
 
       this.live.set(true);
       this.attempt = 0;
+      this.heartbeat = false;
+      this.lastHeardAt = Date.now();
+
+      // Anything published before this moment was never delivered to this
+      // tab — while the stream was down, or before it first opened. The badge
+      // was counted at `start()`, so only a REconnect recounts it.
+      if (this.connections++ > 0) this.refreshUnread();
+      this.resyncs.next();
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
 
+      // A dead line never ends the read below; cancelling it does, and the
+      // loop then reconnects like any other drop.
+      watchdog = setInterval(() => {
+        if (this.heartbeat && Date.now() - this.lastHeardAt > STALE_AFTER_MS) {
+          void reader.cancel();
+        }
+      }, WATCHDOG_EVERY_MS);
+
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
 
+        this.lastHeardAt = Date.now();
         buffer += decoder.decode(value, { stream: true });
 
         // SSE frames are separated by a blank line. Anything after the last
@@ -230,9 +323,12 @@ export class MessagingService {
       }
     } catch {
       // Any failure is the same failure: the stream is down and we try again.
+    } finally {
+      clearInterval(watchdog);
     }
 
-    this.live.set(false);
+    // A loop cancelled for a newer one must not mark the newer one down.
+    if (this.abort === controller) this.live.set(false);
 
     // Only reconnect if this loop was not deliberately cancelled.
     if (controller.signal.aborted) return;
@@ -297,6 +393,13 @@ export class MessagingService {
       };
 
       const type = (body?.type ?? lineType) as IStreamEvent['type'];
+
+      // The server's heartbeat: proof the line is alive, and that this server
+      // sends them, which is what arms the watchdog. Not chat.
+      if ((type as string) === 'ping') {
+        this.heartbeat = true;
+        return null;
+      }
       // Self-describing body (`{ type, payload }`), or a bare payload beside
       // an `event:` line. Nothing else is a frame this app sent.
       const payload = (body?.payload ??
