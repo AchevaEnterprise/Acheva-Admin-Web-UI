@@ -1,12 +1,23 @@
 <div class="adm-page-head">
   <div>
-    <h2 class="acva-heading-5 fw-600 m-0">School Management</h2>
+    <h2 class="acva-heading-5 fw-500 m-0">School Management</h2>
     <p class="acva-para-1 text-neutral-500 m-0">
       Add, update, and manage all registered educational institutions.
     </p>
   </div>
   <button type="button" class="adm-btn" (click)="create()">＋ Create School</button>
 </div>
+
+@if (!loading() && withoutRule() > 0) {
+  <p class="schools__rule-note" role="note">
+    <span class="fw-500">
+      {{ withoutRule() }} {{ withoutRule() === 1 ? 'university has' : 'universities have' }}
+      no registration-number rule yet,
+    </span>
+    so the numbers Course Advisors add there are not checked. Use <em>Set rule</em> to give
+    {{ withoutRule() === 1 ? 'it' : 'each' }} one.
+  </p>
+}
 
 <section class="adm-card">
   <label class="acva-caption text-neutral-500" for="school-search">Search</label>
@@ -19,7 +30,7 @@
   />
 
   @if (loading()) {
-    <app-skeleton-table [cols]="4" [rows]="6" />
+    <app-skeleton-table [cols]="6" [rows]="6" />
   } @else if (filtered().length === 0) {
     <p class="adm-empty">No schools found.</p>
   } @else {
@@ -28,6 +39,7 @@
         <thead>
           <tr>
             <th>School</th>
+            <th>Registration numbers</th>
             <th>Total Students</th>
             <th>Total Lecturers</th>
             <th>Status</th>
@@ -38,14 +50,32 @@
           @for (school of filtered(); track school._id) {
             <tr>
               <td>
-                <span class="fw-600">{{ school.name }}</span>
+                <span class="fw-500">{{ school.name }}</span>
                 <br />
                 <span class="acva-caption text-neutral-500">
                   {{ school.acronym || school.address || 'Institution' }}
                 </span>
               </td>
-              <td>{{ school.totalStudents ?? 0 }}</td>
-              <td>{{ school.totalLecturers ?? 0 }}</td>
+              <td data-label="Registration numbers">
+                @if (school.registrationNumberFormat; as rule) {
+                  <span class="schools__rule">{{ describeRule(rule) }}</span>
+                  <br />
+                  <span class="acva-caption text-neutral-500 schools__rule-example">
+                    e.g. {{ rule.example }}
+                  </span>
+                } @else {
+                  <button
+                    type="button"
+                    class="adm-link-btn schools__set-rule"
+                    [attr.aria-label]="'Set the registration number rule for ' + school.name"
+                    (click)="edit(school)"
+                  >
+                    Set rule
+                  </button>
+                }
+              </td>
+              <td data-label="Total Students">{{ school.totalStudents ?? 0 }}</td>
+              <td data-label="Total Lecturers">{{ school.totalLecturers ?? 0 }}</td>
               <td>
                 <span
                   class="adm-chip"

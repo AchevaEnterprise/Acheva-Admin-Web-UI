@@ -10,9 +10,12 @@ import { MatDialog } from '@angular/material/dialog';
 import { finalize } from 'rxjs';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ISchool } from '../../core/models/admin.model';
-import { ISchoolDialogResult, SchoolDialog } from './school-dialog';
+import { ISchool, ISchoolPayload } from '../../core/models/admin.model';
+import { SchoolDialog } from './school-dialog';
 import { SkeletonTable } from '../../shared/skeleton';
+import { WIDE_DIALOG } from '../../core/dialog';
+import { apiMessage } from '../../core/api-message';
+import { describeRegistrationNumberFormat } from '../../core/registration-number-format';
 
 /** School Management — table with counts, create/edit/toggle/delete. */
 @Component({
@@ -21,6 +24,25 @@ import { SkeletonTable } from '../../shared/skeleton';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SkeletonTable],
   templateUrl: './schools.html',
+  styles: `
+    // Brand tint, never amber: it asks for a setting, nothing is broken.
+    .schools__rule-note {
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: rgb(119 187 255 / 12%);
+      border: 1px solid rgb(119 187 255 / 45%);
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      color: #374151;
+
+      em { font-style: normal; color: #2793ff; font-weight: 500; }
+    }
+
+    .schools__rule { font-weight: 500; color: #111827; }
+    .schools__rule-example { font-variant-numeric: tabular-nums; }
+    .schools__set-rule { padding-left: 0; }
+  `,
 })
 export class Schools implements OnInit {
   private readonly api = inject(AdminApiService);
@@ -30,6 +52,13 @@ export class Schools implements OnInit {
   loading = signal(false);
   schools = signal<ISchool[]>([]);
   searchTerm = signal('');
+
+  /** Schools whose numbers are not checked yet — set up before the rule existed. */
+  readonly withoutRule = computed(
+    () => this.schools().filter((s) => !s.registrationNumberFormat).length,
+  );
+
+  readonly describeRule = describeRegistrationNumberFormat;
 
   readonly filtered = computed(() => {
     const term = this.searchTerm().toLowerCase().trim();
@@ -62,34 +91,32 @@ export class Schools implements OnInit {
 
   create(): void {
     this.dialog
-      .open(SchoolDialog, { data: null })
+      .open(SchoolDialog, { ...WIDE_DIALOG, data: null })
       .afterClosed()
-      .subscribe((result: ISchoolDialogResult | undefined) => {
+      .subscribe((result: ISchoolPayload | undefined) => {
         if (!result) return;
         this.api.createSchool(result).subscribe({
           next: () => {
             this.toast.success('School created.');
             this.load();
           },
-          error: (err) =>
-            this.toast.error(err?.error?.message ?? 'Could not create school.'),
+          error: (err) => this.toast.error(apiMessage(err, 'Could not create school.')),
         });
       });
   }
 
   edit(school: ISchool): void {
     this.dialog
-      .open(SchoolDialog, { data: school })
+      .open(SchoolDialog, { ...WIDE_DIALOG, data: school })
       .afterClosed()
-      .subscribe((result: ISchoolDialogResult | undefined) => {
+      .subscribe((result: ISchoolPayload | undefined) => {
         if (!result) return;
         this.api.updateSchool(school._id, result).subscribe({
           next: () => {
             this.toast.success('School updated.');
             this.load();
           },
-          error: (err) =>
-            this.toast.error(err?.error?.message ?? 'Could not update school.'),
+          error: (err) => this.toast.error(apiMessage(err, 'Could not update school.')),
         });
       });
   }

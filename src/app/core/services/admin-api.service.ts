@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { IAPIResponse } from '../models/api-response.model';
+import { RegistrationNumberFormat } from '../registration-number-format';
 import {
   IAdminInvite,
   IAdminNotification,
@@ -30,6 +31,8 @@ import {
   IOverview,
   IPage,
   ISchool,
+  ISchoolPayload,
+  IRegistrationNumberCheck,
   ISchoolSettings,
   IStudentQuery,
   ITicket,
@@ -142,25 +145,52 @@ export class AdminApiService {
     );
   }
 
+  /**
+   * A new DVC has taken office (2026-12-08): the outgoing one's name is kept
+   * with their dates, their sessions end, and the next sign-in asks for the
+   * new holder's titles, name and password.
+   */
+  recordNewManagementHolder(
+    id: string,
+    note: string | null,
+  ): Observable<IAPIResponse<IManagementAccountRow>> {
+    return this.http.post<IAPIResponse<IManagementAccountRow>>(
+      `${this.base}/management/admin/accounts/${id}/new-holder`,
+      note ? { note } : {},
+    );
+  }
+
   // ── Schools ───────────────────────────────────────────────────────────────
 
   schools(): Observable<IAPIResponse<ISchool[]>> {
     return this.http.get<IAPIResponse<ISchool[]>>(`${this.base}/schools`);
   }
 
-  createSchool(body: {
-    name: string;
-    address?: string;
-    acronym?: string;
-  }): Observable<IAPIResponse<ISchool>> {
+  /** One school — for its registration-number rule beside a number being typed. */
+  school(id: string): Observable<IAPIResponse<ISchool>> {
+    return this.http.get<IAPIResponse<ISchool>>(`${this.base}/schools/${id}`);
+  }
+
+  createSchool(body: ISchoolPayload): Observable<IAPIResponse<ISchool>> {
     return this.http.post<IAPIResponse<ISchool>>(`${this.base}/schools`, body);
   }
 
   updateSchool(
     id: string,
-    body: Partial<{ name: string; address: string; acronym: string; isActive: boolean }>,
+    body: Partial<ISchoolPayload> & { isActive?: boolean },
   ): Observable<IAPIResponse<ISchool>> {
     return this.http.patch<IAPIResponse<ISchool>>(`${this.base}/schools/${id}`, body);
+  }
+
+  /** How a school's existing students fare under a proposed rule. Changes nothing. */
+  checkRegistrationNumbers(
+    schoolId: string,
+    format: RegistrationNumberFormat,
+  ): Observable<IAPIResponse<IRegistrationNumberCheck>> {
+    return this.http.post<IAPIResponse<IRegistrationNumberCheck>>(
+      `${this.base}/schools/${schoolId}/registration-number-format/check`,
+      format,
+    );
   }
 
   // ── Faculties / Departments ───────────────────────────────────────────────
@@ -438,6 +468,14 @@ export class AdminApiService {
     return this.http.get<IAPIResponse<IPage<IDirectoryStudent>>>(`${this.base}/admins/students`, {
       params: toParams(query),
     });
+  }
+
+  /** A new Head or Dean has taken office — same as `recordNewManagementHolder`. */
+  recordNewHolder(id: string, note: string | null): Observable<IAPIResponse<IDirectoryLecturer>> {
+    return this.http.post<IAPIResponse<IDirectoryLecturer>>(
+      `${this.base}/admins/lecturers/${id}/new-holder`,
+      note ? { note } : {},
+    );
   }
 
   /** Deactivation ends the lecturer's sessions on their next request. */

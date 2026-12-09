@@ -81,6 +81,9 @@
                       {{ roleLabels[role] }}
                     </span>
                   }
+                  @if (lecturer.mustUpdateProfile) {
+                    <span class="adm-chip adm-chip--outline">Awaiting new holder</span>
+                  }
                 </span>
               </td>
               <td>

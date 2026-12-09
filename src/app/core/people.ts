@@ -1,4 +1,4 @@
-import { IDirectoryLecturer, IPersonRef, LecturerRole } from './models/admin.model';
+import { IDirectoryLecturer, IHolderTerm, IPersonRef, LecturerRole } from './models/admin.model';
 
 /** How each office reads on a page. */
 export const ROLE_LABELS: Readonly<Record<LecturerRole, string>> = {
@@ -54,4 +54,18 @@ export function personName(person: IPersonRef | null | undefined): string {
   if (!person) return '—';
   const name = [person.firstname, person.lastname].filter(Boolean).join(' ');
   return name || person.email || '—';
+}
+
+/** Does this account belong to an office — a Head's or a Dean's? */
+export function holdsOffice(lecturer: IDirectoryLecturer): boolean {
+  return officesOf(lecturer).some((role) => role === 'HOD' || role === 'DEAN');
+}
+
+/** "Prof. Chinedu Okafor" for an earlier holder; null when none was given. */
+export function holderName(
+  term: Pick<IHolderTerm, 'titles' | 'firstname' | 'lastname'> | null | undefined,
+): string | null {
+  if (!term) return null;
+  const name = [term.firstname, term.lastname].filter((part) => part && part.trim()).join(' ');
+  return name ? [...(term.titles ?? []), name].join(' ') : null;
 }

@@ -1,3 +1,4 @@
+import { RegistrationNumberFormat } from '../registration-number-format';
 /** Mirrors acheva-nestjs admin-facing endpoints. */
 
 export interface IAdminProfile {
@@ -29,6 +30,23 @@ export interface ISchool {
   readonly isActive?: boolean;
   readonly totalStudents?: number;
   readonly totalLecturers?: number;
+  /** Absent on universities set up before 2026-12-08 until an admin sets it. */
+  readonly registrationNumberFormat?: RegistrationNumberFormat;
+}
+
+/** What the School dialog sends — create and edit alike. */
+export interface ISchoolPayload {
+  readonly name: string;
+  readonly acronym?: string;
+  readonly address?: string;
+  readonly registrationNumberFormat: RegistrationNumberFormat;
+}
+
+/** `POST /schools/:id/registration-number-format/check` — existing numbers vs a rule. */
+export interface IRegistrationNumberCheck {
+  readonly students: number;
+  readonly notFitting: number;
+  readonly examples: readonly string[];
 }
 
 export interface IFaculty {
@@ -291,6 +309,22 @@ export interface IDirectoryLecturer {
   readonly isActive?: boolean;
   readonly emailVerified?: boolean;
   readonly createdAt?: string;
+  /** A new holder has been recorded and has not signed in yet (2026-12-08). */
+  readonly mustUpdateProfile?: boolean;
+  /** When the current holder of a Head's or Dean's account took over. */
+  readonly holderSince?: string | null;
+  readonly formerHolders?: readonly IHolderTerm[];
+}
+
+/** One earlier holder of an office account (Head, Dean, DVC), oldest first. */
+export interface IHolderTerm {
+  readonly titles?: string[];
+  readonly firstname?: string | null;
+  readonly middlename?: string | null;
+  readonly lastname?: string | null;
+  readonly from?: string | null;
+  readonly to: string;
+  readonly note?: string | null;
 }
 
 export interface IStudentTransferLeg {
@@ -463,14 +497,18 @@ export interface IManagementAccountRow {
   readonly _id: string;
   readonly email: string;
   readonly titles?: string[];
-  readonly firstname: string;
-  readonly lastname: string;
+  readonly firstname: string | null;
+  readonly lastname: string | null;
   readonly office: ManagementOffice;
   readonly isTeamHead: boolean;
   readonly isActive: boolean;
   /** "DVC" · "Head, Exams & Records" · "Exams & Records" */
   readonly officeTitle: string;
   readonly createdAt: string;
+  /** A new DVC has been recorded and has not signed in yet (2026-12-08). */
+  readonly mustUpdateProfile?: boolean;
+  readonly holderSince?: string | null;
+  readonly formerHolders?: readonly IHolderTerm[];
 }
 
 export interface IManagementInviteRow {

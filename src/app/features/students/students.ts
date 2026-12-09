@@ -2,13 +2,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
+  computed,
+  effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { DatePipe, TitleCasePipe } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { AbstractControl, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import { LEVELS } from '../../core/constants';
@@ -18,6 +22,14 @@ import {
   IStudentQuery,
 } from '../../core/models/admin.model';
 import { WIDE_DIALOG } from '../../core/dialog';
+import {
+  describeRegistrationNumberLength,
+  normaliseRegistrationNumber,
+  REGISTRATION_NUMBER_LENGTH,
+  RegistrationNumberFormat,
+  registrationNumberMismatch,
+  registrationNumberProblem,
+} from '../../core/registration-number-format';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
@@ -160,7 +172,29 @@ function dayFirst(value: string | null | undefined): string {
         </p>
         <label>
           New registration number
-          <input class="adm-input" [formControl]="newRegNo" autocomplete="off" />
+          <input
+            #regNoInput
+            class="adm-input"
+            [formControl]="newRegNo"
+            [placeholder]="rule() ? 'e.g. ' + rule()!.format.example : ''"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            aria-describedby="regno-rule"
+            (blur)="regNoLeft.set(true)"
+          />
+          @if (regNoProblem(); as problem) {
+            <span id="regno-rule" class="student-dialog__rule student-dialog__rule--bad" role="alert">
+              {{ problem }}
+            </span>
+          } @else if (ruleHint(); as hint) {
+            <span id="regno-rule" class="student-dialog__rule">{{ hint }}</span>
+          } @else if (ruleLoaded()) {
+            <span id="regno-rule" class="student-dialog__rule">
+              {{ student.school?.name ?? 'This university' }} has no registration-number rule yet,
+              so the number is not checked. Set one on the Schools page.
+            </span>
+          }
         </label>
       }
 
@@ -186,6 +220,15 @@ function dayFirst(value: string | null | undefined): string {
       </div>
     </div>
   `,
+  styles: `
+    .student-dialog__rule {
+      font-size: 0.75rem;
+      font-weight: 400;
+      line-height: 1.45;
+      color: #6b7280;
+    }
+    .student-dialog__rule--bad { color: #b91c1c; }
+  `,
 })
 export class StudentDialog {
   readonly ref = inject(MatDialogRef<StudentDialog, boolean>);
@@ -200,10 +243,79 @@ export class StudentDialog {
   readonly saving = signal(false);
   changed = false;
 
+  /** The student's university's rule; null until loaded, or when it has none. */
+  readonly rule = signal<{ format: RegistrationNumberFormat; label: string } | null>(null);
+  readonly ruleLoaded = signal(false);
+
   readonly newRegNo = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, Validators.maxLength(40)],
+    validators: [
+      Validators.required,
+      Validators.maxLength(REGISTRATION_NUMBER_LENGTH.max),
+      (control: AbstractControl) => this.fitsTheRule(control),
+    ],
   });
+
+  private readonly typedRegNo = toSignal(this.newRegNo.valueChanges, { initialValue: '' });
+
+  /** "FUTO registration numbers are 11 digits, e.g. 20171048835." */
+  readonly ruleHint = computed(() => {
+    const rule = this.rule();
+    if (!rule) return null;
+    const length = describeRegistrationNumberLength(rule.format);
+    return `${rule.label} registration numbers are ${length}, e.g. ${rule.format.example}.`;
+  });
+
+  /** Left the box once — a short number is then finished, not half-typed. */
+  readonly regNoLeft = signal(false);
+
+  /**
+   * A new number is held to the rule — the server refuses one that does not
+   * fit. A wrong character or one too many is said at once; too few waits
+   * until the box is left.
+   */
+  readonly regNoProblem = computed(() => {
+    const rule = this.rule();
+    const typed = normaliseRegistrationNumber(this.typedRegNo());
+    if (!rule || !typed) return null;
+    const problem = registrationNumberProblem(rule.format, typed, rule.label);
+    const stillTyping =
+      !this.regNoLeft() &&
+      typed.length < rule.format.minLength &&
+      !registrationNumberMismatch({ ...rule.format, minLength: 1 }, typed);
+    return problem && !stillTyping ? problem : null;
+  });
+
+  /**
+   * Opening the correction puts the caret in the box and brings it to the
+   * middle. Focus alone does not scroll: the box is inside the scroll area,
+   * just under the sticky Cancel / Save bar, where nobody can see it.
+   */
+  private readonly regNoInput = viewChild<ElementRef<HTMLInputElement>>('regNoInput');
+
+  constructor() {
+    effect(() => {
+      const input = this.regNoInput()?.nativeElement;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+
+    const schoolId = this.student.school?._id;
+    if (!schoolId) return;
+    this.api.school(schoolId).subscribe({
+      next: (resp) => {
+        const school = resp.data;
+        const format = school?.registrationNumberFormat;
+        if (school && format) {
+          this.rule.set({ format, label: school.acronym?.trim() || school.name });
+          this.newRegNo.updateValueAndValidity();
+        }
+        this.ruleLoaded.set(true);
+      },
+      error: () => this.ruleLoaded.set(true),
+    });
+  }
 
   readonly sex =
     this.student.sex === 'MALE' ? 'Male' : this.student.sex === 'FEMALE' ? 'Female' : '—';
@@ -215,8 +327,18 @@ export class StudentDialog {
     .map((field) => DETAIL_LABELS[field] ?? field)
     .join(', ');
 
+  private fitsTheRule(control: AbstractControl): ValidationErrors | null {
+    const rule = this.rule();
+    const typed = normaliseRegistrationNumber(control.value);
+    if (!rule || !typed) return null;
+    return registrationNumberProblem(rule.format, typed) ? { registrationNumberFormat: true } : null;
+  }
+
   saveRegNo(): void {
-    const next = this.newRegNo.value.trim();
+    // Stored as the rule stores it: no spaces, capitals.
+    const next = this.rule()
+      ? normaliseRegistrationNumber(this.newRegNo.value)
+      : this.newRegNo.value.trim();
     if (!next) return;
     const data: IConfirmData = {
       title: 'Change the registration number?',
