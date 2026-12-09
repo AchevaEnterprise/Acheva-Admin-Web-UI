@@ -33,7 +33,7 @@ interface IOfficeCard {
 const OFFICES: readonly IOfficeCard[] = [
   {
     office: 'DVC',
-    title: 'DVC',
+    title: 'DVC (Acad)',
     hint: 'One per university. Vets and approves the result sheets the Deans send.',
   },
   {
@@ -58,7 +58,7 @@ const OFFICES: readonly IOfficeCard[] = [
       <div>
         <h2 class="acva-heading-5 fw-500 m-0">Management</h2>
         <p class="acva-para-1 text-neutral-500 m-0">
-          The DVC and Exams &amp; Records sign in at management.acheva.app. Appoint each university's DVC and
+          The DVC (Acad) and Exams &amp; Records sign in at management.acheva.app. Appoint each university's DVC (Acad) and
           head of Exams &amp; Records here; the head adds the rest of the team.
         </p>
       </div>
@@ -119,7 +119,7 @@ const OFFICES: readonly IOfficeCard[] = [
               <div class="mgmt-holder__actions">
                 @if (card.office === 'DVC' && !holder.mustUpdateProfile) {
                   <button type="button" class="adm-btn adm-btn--outline" (click)="recordNewDvc(holder)">
-                    Record a new DVC
+                    Record a new DVC (Acad)
                   </button>
                 }
                 <button type="button" class="adm-btn adm-btn--outline" (click)="setActive(holder, false)">Deactivate</button>
@@ -153,7 +153,7 @@ const OFFICES: readonly IOfficeCard[] = [
       @if (loading()) {
         <p class="adm-empty">Loading…</p>
       } @else if (!accounts().length) {
-        <p class="adm-empty">Nobody yet. Invite the DVC and the head of Exams &amp; Records above.</p>
+        <p class="adm-empty">Nobody yet. Invite the DVC (Acad) and the head of Exams &amp; Records above.</p>
       } @else {
         <table class="adm-table">
           <thead>
@@ -289,7 +289,7 @@ export class Management {
   recordNewDvc(account: IManagementAccountRow): void {
     const school = this.schools().find((each) => each._id === this.school());
     const data: INewHolderData = {
-      office: `DVC${school ? `, ${school.acronym || school.name}` : ''}`,
+      office: `DVC (Acad)${school ? `, ${school.acronym || school.name}` : ''}`,
       current: account.mustUpdateProfile ? null : this.nameOf(account),
       email: account.email,
       unlinks: false,
@@ -301,10 +301,10 @@ export class Management {
         if (!result) return;
         this.api.recordNewManagementHolder(account._id, result.note).subscribe({
           next: () => {
-            this.toast.success('New DVC recorded. Their next sign-in asks for their details.');
+            this.toast.success('New DVC (Acad) recorded. Their next sign-in asks for their details.');
             this.load();
           },
-          error: (err) => this.toast.error(messageOf(err, 'Could not record the new DVC.')),
+          error: (err) => this.toast.error(messageOf(err, 'Could not record the new DVC (Acad).')),
         });
       });
   }
