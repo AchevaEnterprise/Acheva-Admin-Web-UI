@@ -56,7 +56,11 @@ reply reaches the student with no reload.
   dialog at 560px and clips anything wider off the LEFT edge with no
   scrollbar; the harness checks for it.
 - New UI keeps to brand blue and weight ≤ 500: `adm-chip--brand / --tint /
-  --outline / --muted`. The older `adm-chip--active` (green) is not used here.
+  --outline / --muted`. **The whole console is at weight ≤ 500 and has no
+  green as of 2026-12-08.** `.adm-btn`, table headers, chips and dialog
+  titles are 500, every `fw-600` is now `fw-500`, and `strong`, `b` and `th`
+  are capped at 500 in `styles.scss`. `adm-chip--active` is the brand tint.
+  Keep it that way: no `fw-600` and no green.
 
 ## School fees & department options (built 2026-11-09)
 
@@ -125,9 +129,46 @@ invite its **DVC** (one per university) and its **head of Exams & Records**
 invite link to copy, everyone with a management account (deactivate /
 reactivate — deactivating signs them out at once) and invites not yet
 accepted (withdraw). Invite buttons wait for the university to load — a
-click before then used to send an invite with no school. The console's
-shared `.adm-btn` and table headers are weight 600, so this page sets them to
-500 for itself. Backend `/management/admin/*`.
+click before then used to send an invite with no school. Backend
+`/management/admin/*`.
+
+## Office holders (2026-12-08)
+
+A Head's, Dean's or DVC's account belongs to the office; the holder changes.
+- **Lecturers → a Head's or Dean's row** has an **Office holder** section:
+  - Now: the name, or "Awaiting the new holder"
+  - Since
+  - Before: each former holder with dates and the note
+
+  It has **Record a new holder** (`shared/new-holder-dialog.ts`: what will
+  happen, plus an optional note), and the table shows an "Awaiting new
+  holder" chip.
+- **Management → the DVC card** has the same: the awaiting state, in office
+  since, Before, and **Record a new DVC**.
+- `holdsOffice` / `holderName` are in `core/people.ts`. The API is
+  `recordNewHolder` and `recordNewManagementHolder`. See the backend doc,
+  "Office holders and signing names".
+
+## Registration-number rules (2026-12-08)
+
+- **Create / Edit School** (`features/schools/school-dialog.ts`, opened with
+  `WIDE_DIALOG`) has a "Registration numbers" section: the admin types ONE
+  real number and the rule fills itself in (numbers only / letters, numbers
+  and `/ - .`; exactly its length) until they change the rule by hand —
+  "Between two lengths" keeps the number in view (11 → at least 10, at most
+  11). The example is read back in capitals with ✓ or what is wrong; a summary
+  says what students and advisors will be asked for. Editing a school asks
+  the API how many existing students do not fit (debounced, nothing saved).
+  A saved rule never follows the example.
+- `/schools` shows a **Registration numbers** column, a **Set rule** link where
+  there is none and a banner counting such schools.
+- **Students → Correct registration number** shows the student's school's
+  rule under the box and refuses a number that does not fit; opening it
+  scrolls the box clear of the sticky actions bar.
+- `core/registration-number-format.ts` is a hand-kept copy of the backend's
+  rule. **Zoneless gotcha for harnesses**: a dialog's DOM lands a frame before
+  its form binds, so typing at once is overwritten by the control's initial
+  value — wait for the heading's text first.
 
 ## Phones (2026-11-30)
 

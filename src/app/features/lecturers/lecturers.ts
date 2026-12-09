@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -23,9 +24,12 @@ import {
   ROLE_LABELS,
   ROLE_OPTIONS,
   advisorCohort,
+  holderName,
+  holdsOffice,
   lecturerName,
   officesOf,
 } from '../../core/people';
+import { INewHolderData, INewHolderResult, NewHolderDialog } from '../../shared/new-holder-dialog';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Pager } from '../../shared/pager';
 import { PhoneFilters } from '../../shared/phone-filters';
@@ -41,9 +45,15 @@ const PAGE_SIZE = 20;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe],
+  styles: `
+    .nh-term {
+      display: block;
+      & + .nh-term { margin-top: 8px; }
+    }
+  `,
   template: `
     <div class="adm-dialog adm-dialog--wide">
-      <h2>{{ name }}</h2>
+      <h2>{{ heading() }}</h2>
       <p>{{ lecturer.email }}</p>
 
       <div class="adm-chip-row mt-2">
@@ -68,6 +78,40 @@ const PAGE_SIZE = 20;
         }
       </dl>
 
+      @if (isOffice) {
+        <!-- The account belongs to the office; its holder changes (2026-12-08). -->
+        <h3 class="adm-section-title">Office holder</h3>
+        <dl class="adm-dl">
+          <dt>Now</dt>
+          <dd>
+            @if (row().mustUpdateProfile) {
+              <span class="adm-chip adm-chip--outline">Awaiting the new holder</span>
+              <span class="adm-cell-sub">Their next sign-in asks for their titles, name and a new password.</span>
+            } @else {
+              {{ currentHolder() ?? 'No name given yet' }}
+            }
+          </dd>
+          @if (!row().mustUpdateProfile) {
+            <dt>Since</dt>
+            <dd>{{ since() ? (since() | date: 'dd/MM/yyyy') : '—' }}</dd>
+          }
+          @if (formerHolders().length) {
+            <dt>Before</dt>
+            <dd>
+              @for (term of formerHolders(); track term.to) {
+                <span class="nh-term">
+                  {{ holderName(term) ?? 'Name not recorded' }}
+                  <span class="adm-cell-sub">
+                    {{ term.from ? (term.from | date: 'MM/yyyy') : '—' }} to
+                    {{ term.to | date: 'MM/yyyy' }}{{ term.note ? ' · ' + term.note : '' }}
+                  </span>
+                </span>
+              }
+            </dd>
+          }
+        </dl>
+      }
+
       <h3 class="adm-section-title">Account</h3>
       <dl class="adm-dl">
         <dt>Status</dt>
@@ -79,6 +123,16 @@ const PAGE_SIZE = 20;
       </dl>
 
       <div class="adm-dialog__actions">
+        @if (isOffice && !row().mustUpdateProfile) {
+          <button
+            type="button"
+            class="adm-btn adm-btn--outline"
+            [disabled]="saving()"
+            (click)="recordNewHolder()"
+          >
+            Record a new holder
+          </button>
+        }
         <button
           type="button"
           class="adm-btn adm-btn--outline"
@@ -101,12 +155,57 @@ export class LecturerDialog {
   private readonly dialog = inject(MatDialog);
 
   readonly roleLabels = ROLE_LABELS;
+  readonly holderName = holderName;
+  /** The row as it stands — replaced when a new holder is recorded. */
+  readonly row = signal<IDirectoryLecturer>(this.lecturer);
+  readonly isOffice = holdsOffice(this.lecturer);
+  readonly currentHolder = computed(() => {
+    const row = this.row();
+    return holderName(row);
+  });
+  readonly since = computed(() => this.row().holderSince ?? this.row().createdAt ?? null);
+  /** Newest first. */
+  readonly formerHolders = computed(() => [...(this.row().formerHolders ?? [])].reverse());
   readonly name = lecturerName(this.lecturer);
+  readonly heading = computed(() => lecturerName(this.row()));
   readonly offices = officesOf(this.lecturer);
   readonly cohort = advisorCohort(this.lecturer);
   readonly active = signal(this.lecturer.isActive !== false);
   readonly saving = signal(false);
   changed = false;
+
+  /** A new Head or Dean has taken office (2026-12-08). */
+  recordNewHolder(): void {
+    const row = this.row();
+    const office = this.offices.includes('DEAN')
+      ? `Dean${row.faculty?.name ? `, ${row.faculty.name}` : ''}`
+      : `Head of Department${row.department?.name ? `, ${row.department.name}` : ''}`;
+    const data: INewHolderData = {
+      office,
+      current: holderName(row),
+      email: row.email,
+      unlinks: true,
+    };
+    this.dialog
+      .open(NewHolderDialog, { ...WIDE_DIALOG, data })
+      .afterClosed()
+      .subscribe((result: INewHolderResult | undefined) => {
+        if (!result) return;
+        this.saving.set(true);
+        this.api
+          .recordNewHolder(row._id, result.note)
+          .pipe(finalize(() => this.saving.set(false)))
+          .subscribe({
+            next: (resp) => {
+              if (resp.data) this.row.set({ ...row, ...resp.data });
+              this.changed = true;
+              this.toast.success('New holder recorded. Their next sign-in asks for their details.');
+            },
+            error: (err) =>
+              this.toast.error(err?.error?.message ?? 'Could not record the new holder.'),
+          });
+      });
+  }
 
   toggleActive(): void {
     const deactivating = this.active();

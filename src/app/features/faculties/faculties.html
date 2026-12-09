@@ -1,6 +1,6 @@
 <div class="adm-page-head">
   <div>
-    <h2 class="acva-heading-5 fw-600 m-0">Faculty Management</h2>
+    <h2 class="acva-heading-5 fw-500 m-0">Faculty Management</h2>
     <p class="acva-para-1 text-neutral-500 m-0">
       Faculties group the departments of an institution.
     </p>
@@ -36,7 +36,7 @@
       <tbody>
         @for (faculty of faculties(); track faculty._id) {
           <tr>
-            <td class="fw-600">{{ faculty.name }}</td>
+            <td class="fw-500">{{ faculty.name }}</td>
             <td>{{ faculty.code || '—' }}</td>
             <td>
               <span

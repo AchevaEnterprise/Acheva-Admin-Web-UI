@@ -1,6 +1,6 @@
 <div class="adm-page-head">
   <div>
-    <h2 class="acva-heading-5 fw-600 m-0">Courses &amp; Curriculum</h2>
+    <h2 class="acva-heading-5 fw-500 m-0">Courses &amp; Curriculum</h2>
     <p class="acva-para-1 text-neutral-500 m-0">
       The university catalogue — what each department's students take, per level and semester.
     </p>
@@ -143,7 +143,7 @@
         <tbody>
           @for (row of rows(); track row._id) {
             <tr>
-              <td class="fw-600">{{ row.course.courseCode }}</td>
+              <td class="fw-500">{{ row.course.courseCode }}</td>
               <td>{{ row.course.courseTitle }}</td>
               <td>{{ row.units }}</td>
               <td>
@@ -167,13 +167,13 @@
 
 @if (report(); as importReport) {
   <section class="adm-card mt-4">
-    <h3 class="acva-para-2 fw-600 m-0">Last import report</h3>
+    <h3 class="acva-para-2 fw-500 m-0">Last import report</h3>
     <p class="acva-para-1 text-neutral-500">
       {{ importReport.rowsReceived }} rows · {{ importReport.entriesCreated }} created ·
       {{ importReport.entriesUpdated }} updated · {{ importReport.coursesCreated }} new courses
     </p>
     @if (importReport.rowErrors.length > 0) {
-      <p class="acva-para-1 fw-600" style="color: #b91c1c">Row errors</p>
+      <p class="acva-para-1 fw-500" style="color: #b91c1c">Row errors</p>
       <ul class="acva-para-1" style="color: #b91c1c">
         @for (error of importReport.rowErrors; track $index) {
           <li>{{ error }}</li>
@@ -181,7 +181,7 @@
       </ul>
     }
     @if (importReport.blockIssues.length > 0) {
-      <p class="acva-para-1 fw-600" style="color: #92400e">Policy issues</p>
+      <p class="acva-para-1 fw-500" style="color: #92400e">Policy issues</p>
       <ul class="acva-para-1" style="color: #92400e">
         @for (issue of importReport.blockIssues; track $index) {
           <li>{{ issue.department }} {{ issue.level }} {{ issue.semester }} — {{ issue.issue }}</li>

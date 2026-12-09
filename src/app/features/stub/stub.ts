@@ -12,7 +12,7 @@ import { map } from 'rxjs';
   imports: [TitleCasePipe],
   template: `
     <div class="adm-card adm-empty">
-      <h2 class="acva-heading-6 fw-600">{{ section() | titlecase }}</h2>
+      <h2 class="acva-heading-6 fw-500">{{ section() | titlecase }}</h2>
       <p>This management area is coming in a later round.</p>
     </div>
   `,

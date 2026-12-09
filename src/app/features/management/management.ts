@@ -10,6 +10,9 @@ import {
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
+import { INewHolderData, INewHolderResult, NewHolderDialog } from '../../shared/new-holder-dialog';
+import { WIDE_DIALOG } from '../../core/dialog';
+import { holderName } from '../../core/people';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -88,10 +91,34 @@ const OFFICES: readonly IOfficeCard[] = [
           @if (holder) {
             <div class="mgmt-holder">
               <div>
-                <p class="m-0 fw-500">{{ nameOf(holder) }}</p>
-                <p class="acva-caption text-neutral-500 m-0">{{ holder.email }}</p>
+                @if (holder.mustUpdateProfile) {
+                  <span class="adm-chip adm-chip--outline">Awaiting the new holder</span>
+                  <p class="acva-caption text-neutral-500 m-0 mt-1">
+                    The next sign-in with {{ holder.email }} asks for their titles, name and a new password.
+                  </p>
+                } @else {
+                  <p class="m-0 fw-500">{{ nameOf(holder) }}</p>
+                  <p class="acva-caption text-neutral-500 m-0">
+                    {{ holder.email }}
+                    @if (card.office === 'DVC' && (holder.holderSince || holder.createdAt)) {
+                      · in office since {{ date(holder.holderSince || holder.createdAt) }}
+                    }
+                  </p>
+                }
+                @if (card.office === 'DVC' && holder.formerHolders?.length) {
+                  <p class="acva-caption text-neutral-500 m-0 mt-1">
+                    Before: {{ formerNames(holder) }}
+                  </p>
+                }
               </div>
-              <button type="button" class="adm-btn adm-btn--outline" (click)="setActive(holder, false)">Deactivate</button>
+              <div class="mgmt-holder__actions">
+                @if (card.office === 'DVC' && !holder.mustUpdateProfile) {
+                  <button type="button" class="adm-btn adm-btn--outline" (click)="recordNewDvc(holder)">
+                    Record a new DVC
+                  </button>
+                }
+                <button type="button" class="adm-btn adm-btn--outline" (click)="setActive(holder, false)">Deactivate</button>
+              </div>
             </div>
           } @else {
             @let pending = pendingFor(card.office);
@@ -132,7 +159,12 @@ const OFFICES: readonly IOfficeCard[] = [
               <tr>
                 <td>{{ nameOf(account) }}</td>
                 <td>{{ account.email }}</td>
-                <td>{{ account.officeTitle }}</td>
+                <td>
+                  {{ account.officeTitle }}
+                  @if (account.mustUpdateProfile) {
+                    <span class="adm-chip adm-chip--outline">Awaiting new holder</span>
+                  }
+                </td>
                 <td>
                   <span class="adm-chip" [class.adm-chip--brand]="account.isActive" [class.adm-chip--muted]="!account.isActive">
                     {{ account.isActive ? 'Active' : 'Deactivated' }}
@@ -178,6 +210,8 @@ const OFFICES: readonly IOfficeCard[] = [
     .mgmt-offices { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .mgmt-office { display: flex; flex-direction: column; gap: 12px; }
     .mgmt-holder { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 8px; background: rgb(119 187 255 / 12%); }
+    .mgmt-holder__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    @media (max-width: 999px) { .mgmt-holder { flex-direction: column; align-items: stretch; } .mgmt-holder__actions { justify-content: flex-start; } }
     .mgmt-invite { display: flex; gap: 8px; }
     .mgmt-invite input { flex: 1; }
     .mgmt-created { margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -231,8 +265,43 @@ export class Management {
     return this.invites().find((invite) => invite.office === office && (office === 'DVC' || invite.isTeamHead)) ?? null;
   }
 
+  /** Every title, then the name; "Awaiting their details" before they give one. */
   nameOf(account: IManagementAccountRow): string {
-    return [account.titles?.[0], account.firstname, account.lastname].filter(Boolean).join(' ');
+    if (account.mustUpdateProfile) return 'Awaiting their details';
+    const name = [account.firstname, account.lastname].filter(Boolean).join(' ');
+    return name ? [...(account.titles ?? []), name].join(' ') : account.email;
+  }
+
+  /** The DVCs before this one, newest first. */
+  formerNames(account: IManagementAccountRow): string {
+    return [...(account.formerHolders ?? [])]
+      .reverse()
+      .map((term) => `${holderName(term) ?? 'name not recorded'} (to ${this.date(term.to)})`)
+      .join(' · ');
+  }
+
+  /** A new DVC has taken office (2026-12-08): same account, new person. */
+  recordNewDvc(account: IManagementAccountRow): void {
+    const school = this.schools().find((each) => each._id === this.school());
+    const data: INewHolderData = {
+      office: `DVC${school ? `, ${school.acronym || school.name}` : ''}`,
+      current: account.mustUpdateProfile ? null : this.nameOf(account),
+      email: account.email,
+      unlinks: false,
+    };
+    this.dialog
+      .open(NewHolderDialog, { ...WIDE_DIALOG, data })
+      .afterClosed()
+      .subscribe((result: INewHolderResult | undefined) => {
+        if (!result) return;
+        this.api.recordNewManagementHolder(account._id, result.note).subscribe({
+          next: () => {
+            this.toast.success('New DVC recorded. Their next sign-in asks for their details.');
+            this.load();
+          },
+          error: (err) => this.toast.error(messageOf(err, 'Could not record the new DVC.')),
+        });
+      });
   }
 
   setEmail(office: ManagementOffice, value: string): void {

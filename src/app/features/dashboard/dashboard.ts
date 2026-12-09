@@ -7,13 +7,15 @@ import {
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { IOverview, ISchool } from '../../core/models/admin.model';
+import { IOverview, ISchool, ISchoolPayload } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CourseDialog } from '../courses/courses';
 import { DepartmentDialog, IDepartmentDialogResult } from '../departments/departments';
 import { FacultyDialog, IFacultyDialogResult } from '../faculties/faculties';
-import { ISchoolDialogResult, SchoolDialog } from '../schools/school-dialog';
+import { SchoolDialog } from '../schools/school-dialog';
+import { WIDE_DIALOG } from '../../core/dialog';
+import { apiMessage } from '../../core/api-message';
 
 interface IStatCard {
   label: string;
@@ -79,17 +81,16 @@ export class Dashboard implements OnInit {
 
   createSchool(): void {
     this.dialog
-      .open(SchoolDialog, { data: null })
+      .open(SchoolDialog, { ...WIDE_DIALOG, data: null })
       .afterClosed()
-      .subscribe((result: ISchoolDialogResult | undefined) => {
+      .subscribe((result: ISchoolPayload | undefined) => {
         if (!result) return;
         this.api.createSchool(result).subscribe({
           next: () => {
             this.toast.success('School created.');
             this.ngOnInit();
           },
-          error: (err) =>
-            this.toast.error(err?.error?.message ?? 'Could not create school.'),
+          error: (err) => this.toast.error(apiMessage(err, 'Could not create school.')),
         });
       });
   }

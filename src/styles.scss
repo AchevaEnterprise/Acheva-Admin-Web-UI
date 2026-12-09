@@ -37,6 +37,14 @@ html {
   );
 }
 
+// Nothing heavier than 500 (the user's rule, 2026-10-27). Preflight makes
+// <strong> "bolder" and a browser draws <th> bold; both stop at 500 here.
+strong,
+b,
+th {
+  font-weight: 500;
+}
+
 html,
 body {
   height: 100%;
@@ -118,7 +126,7 @@ body {
   color: #fff;
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 
   &:hover:not(:disabled) { background: #1d7fe0; }
@@ -248,7 +256,7 @@ body {
     background: #f3f4f6;
     color: #6b7280;
     font-size: 0.6875rem;
-    font-weight: 600;
+    font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
@@ -268,9 +276,10 @@ body {
   padding: 4px 14px;
   border-radius: 999px;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 500;
 
-  &--active { background: #dcfce7; color: #15803d; }
+  // Brand tint, not green (the user's rule, 2026-10-27).
+  &--active { background: rgb(119 187 255 / 18%); color: #2793ff; }
   &--disabled { background: #fee2e2; color: #b91c1c; }
   &--blue { background: #e8f3ff; color: #134980; }
   &--purple { background: #ede9fe; color: #6d28d9; }
@@ -329,7 +338,7 @@ body {
   max-height: 85vh;
   overflow-y: auto;
 
-  h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+  h2 { margin: 0; font-size: 1.125rem; font-weight: 500; }
   > p { margin: 0 0 8px; color: #6b7280; font-size: 0.8125rem; }
 
   label {
@@ -530,6 +539,9 @@ body {
     --mat-radio-unselected-icon-color: #9ca3af;
     --mat-radio-unselected-hover-icon-color: #6b7280;
     --mat-radio-unselected-focus-icon-color: #6b7280;
+    // The hover/focus halo; Material's default is the theme's navy (#005fae).
+    --mat-radio-ripple-color: #2793ff;
+    --mat-radio-checked-ripple-color: #2793ff;
 
     margin-top: 1px;
 
@@ -591,7 +603,7 @@ body {
 
 .reg-required {
   color: #b91c1c;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .reg-error {

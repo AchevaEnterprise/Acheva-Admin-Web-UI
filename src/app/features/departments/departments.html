@@ -1,6 +1,6 @@
 <div class="adm-page-head">
   <div>
-    <h2 class="acva-heading-5 fw-600 m-0">Department Management</h2>
+    <h2 class="acva-heading-5 fw-500 m-0">Department Management</h2>
     <p class="acva-para-1 text-neutral-500 m-0">
       Departments own courses, curricula and student cohorts.
     </p>
@@ -52,7 +52,7 @@
       <tbody>
         @for (department of departments(); track department._id) {
           <tr>
-            <td class="fw-600">{{ department.name }}</td>
+            <td class="fw-500">{{ department.name }}</td>
             <td data-label="Code">{{ department.code || '—' }}</td>
             <td data-label="Levels">
               @if (levelsLabel(department); as label) {
