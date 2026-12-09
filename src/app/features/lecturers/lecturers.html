@@ -59,7 +59,7 @@
         <thead>
           <tr>
             <th>Name</th>
-            <th>Department</th>
+            <th>Department / Faculty</th>
             <th>Office</th>
             <th>Status</th>
             <th>Joined</th>
@@ -73,9 +73,9 @@
                 <span class="adm-cell-sub">{{ lecturer.email }}</span>
               </td>
               <td>
-                {{ lecturer.department?.name ?? '—' }}
-                @if (lecturer.school) {
-                  <span class="adm-cell-sub">{{ lecturer.school.acronym || lecturer.school.name }}</span>
+                {{ placement(lecturer) }}
+                @if (placementSub(lecturer); as sub) {
+                  <span class="adm-cell-sub">{{ sub }}</span>
                 }
               </td>
               <td>

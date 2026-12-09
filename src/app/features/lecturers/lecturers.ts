@@ -267,6 +267,29 @@ export class Lecturers implements OnInit {
   readonly name = lecturerName;
   readonly offices = officesOf;
 
+  /**
+   * Where they sit: the department, or — for a Dean, who has none — the
+   * faculty (the user, 2026-12-09: "I can't see the Dean's faculty").
+   */
+  placement(row: IDirectoryLecturer): string {
+    if (this.leadsWithFaculty(row)) return row.faculty?.name ?? '—';
+    return row.department?.name ?? row.faculty?.name ?? '—';
+  }
+
+  /** The faculty under a department, then the university. */
+  placementSub(row: IDirectoryLecturer): string | null {
+    const parts = [
+      row.department && !this.leadsWithFaculty(row) ? row.faculty?.name : null,
+      row.school?.acronym || row.school?.name,
+    ].filter((part): part is string => !!part);
+    return parts.length ? parts.join(' · ') : null;
+  }
+
+  /** A Dean answers for the faculty, whatever department the record names. */
+  private leadsWithFaculty(row: IDirectoryLecturer): boolean {
+    return row.role === 'DEAN' && !!row.faculty;
+  }
+
   readonly rows = signal<IDirectoryLecturer[]>([]);
   readonly total = signal(0);
   readonly loading = signal(true);
