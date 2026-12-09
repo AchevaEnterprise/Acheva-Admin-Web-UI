@@ -287,10 +287,10 @@ type ExistingCheck =
     </form>
   `,
   styles: `
-    // The console's shared heading and buttons are 600; new UI stops at 500.
+    // Headings stop at 500; button labels are 400 (the user, 2026-12-09).
     .school-dialog {
-      h2,
-      .adm-btn { font-weight: 500; }
+      h2 { font-weight: 500; }
+      .adm-btn { font-weight: 400; }
     }
 
     .school-dialog__pair {

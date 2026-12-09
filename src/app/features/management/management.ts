@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
@@ -50,6 +52,7 @@ const OFFICES: readonly IOfficeCard[] = [
   selector: 'app-management',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatFormFieldModule, MatSelectModule],
   template: `
     <div class="adm-page-head">
       <div>
@@ -61,11 +64,13 @@ const OFFICES: readonly IOfficeCard[] = [
       </div>
       <label class="mgmt-school">
         <span class="acva-caption text-neutral-500">University</span>
-        <select class="adm-input" [value]="school()" (change)="pickSchool($any($event.target).value)" aria-label="University">
-          @for (each of schools(); track each._id) {
-            <option [value]="each._id">{{ each.name }}</option>
-          }
-        </select>
+        <mat-form-field appearance="outline" class="adm-mat">
+          <mat-select [value]="school()" (selectionChange)="pickSchool($event.value)" aria-label="University">
+            @for (each of schools(); track each._id) {
+              <mat-option [value]="each._id">{{ each.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
       </label>
     </div>
 

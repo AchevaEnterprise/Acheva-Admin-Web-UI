@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -49,7 +51,7 @@ interface IMove {
   selector: 'app-ticket-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, Skeleton],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, Skeleton, MatFormFieldModule, MatSelectModule],
   templateUrl: './ticket-detail.html',
   styles: `
     .ticket-layout {
@@ -249,17 +251,21 @@ export class TicketDetail implements OnInit {
 
   // ── Owner, notes, edits ──────────────────────────────────────────────────
 
-  assign(event: Event): void {
+  assign(value: string): void {
     const ticket = this.ticket();
     if (!ticket) return;
-    const assignee = (event.target as HTMLSelectElement).value || null;
+    const assignee = value || null;
     this.busy.set(true);
     this.api
       .updateTicket(ticket._id, { assignee })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
         next: (resp) => this.ticket.set(resp.data),
-        error: (err) => this.toast.error(messageOf(err, 'Could not reassign the ticket.')),
+        error: (err) => {
+          // A new copy of the ticket puts the box back on who it is really assigned to.
+          this.ticket.set({ ...ticket });
+          this.toast.error(messageOf(err, 'Could not reassign the ticket.'));
+        },
       });
   }
 

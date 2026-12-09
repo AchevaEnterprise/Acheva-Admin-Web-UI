@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -251,7 +253,7 @@ export class LecturerDialog {
   selector: 'app-lecturers',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, PlacementFilter, Pager, PhoneFilters, SkeletonTable],
+  imports: [DatePipe, PlacementFilter, Pager, PhoneFilters, SkeletonTable, MatFormFieldModule, MatSelectModule],
   templateUrl: './lecturers.html',
 })
 export class Lecturers implements OnInit {
@@ -283,13 +285,11 @@ export class Lecturers implements OnInit {
     this.patch({ ...placement });
   }
 
-  onRole(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as LecturerRole | '';
+  onRole(value: LecturerRole | ''): void {
     this.patch({ role: value || undefined });
   }
 
-  onStatus(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as AccountStatusFilter | '';
+  onStatus(value: AccountStatusFilter | ''): void {
     this.patch({ status: value || undefined });
   }
 

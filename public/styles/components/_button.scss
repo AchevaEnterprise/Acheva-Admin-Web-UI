@@ -1,8 +1,16 @@
 @use '@angular/material' as mat;
 
 :root {
+  // Every label 14 px and regular weight (the user, 2026-12-09: "this
+  // button fonts are too strong and the font size is a lot").
   @include mat.button-overrides(
     (
+      filled-label-text-size: '0.875rem',
+      filled-label-text-weight: '400',
+      outlined-label-text-size: '0.875rem',
+      outlined-label-text-weight: '400',
+      text-label-text-size: '0.875rem',
+      text-label-text-weight: '400',
       filled-container-shape: '8px',
       filled-container-height: '50px',
       outlined-container-shape: '8px',

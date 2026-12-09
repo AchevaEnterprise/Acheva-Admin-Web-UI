@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -26,7 +28,7 @@ export interface ITicketFormContext {
   selector: 'app-ticket-form-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule],
   template: `
     <form class="adm-dialog adm-dialog--wide" [formGroup]="form" (ngSubmit)="save()">
       <h2>{{ editing ? 'Edit ' + context.ticket!.reference : 'New ticket' }}</h2>
@@ -61,37 +63,45 @@ export interface ITicketFormContext {
       <div class="ticket-grid">
         <label>
           Category
-          <select class="adm-select" formControlName="category">
-            @for (category of categories; track category) {
-              <option [value]="category">{{ categoryLabels[category] }}</option>
-            }
-          </select>
+          <mat-form-field appearance="outline" class="adm-mat">
+            <mat-select formControlName="category">
+              @for (category of categories; track category) {
+                <mat-option [value]="category">{{ categoryLabels[category] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
         </label>
         <label>
           Priority
-          <select class="adm-select" formControlName="priority">
-            @for (priority of priorities; track priority) {
-              <option [value]="priority">{{ priorityLabels[priority] }}</option>
-            }
-          </select>
+          <mat-form-field appearance="outline" class="adm-mat">
+            <mat-select formControlName="priority">
+              @for (priority of priorities; track priority) {
+                <mat-option [value]="priority">{{ priorityLabels[priority] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
         </label>
         <label>
           School
-          <select class="adm-select" formControlName="school">
-            <option value="">Platform-wide</option>
-            @for (school of context.schools; track school._id) {
-              <option [value]="school._id">{{ school.name }}</option>
-            }
-          </select>
+          <mat-form-field appearance="outline" class="adm-mat">
+            <mat-select formControlName="school">
+              <mat-option value="">Platform-wide</mat-option>
+              @for (school of context.schools; track school._id) {
+                <mat-option [value]="school._id">{{ school.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
         </label>
         <label>
           Assigned to
-          <select class="adm-select" formControlName="assignee">
-            <option value="">Nobody yet</option>
-            @for (admin of context.admins; track admin._id) {
-              <option [value]="admin._id">{{ admin.firstname }} {{ admin.lastname }}</option>
-            }
-          </select>
+          <mat-form-field appearance="outline" class="adm-mat">
+            <mat-select formControlName="assignee">
+              <mat-option value="">Nobody yet</mat-option>
+              @for (admin of context.admins; track admin._id) {
+                <mat-option [value]="admin._id">{{ admin.firstname }} {{ admin.lastname }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
         </label>
         <label>
           Reported by <small class="ticket-optional">optional</small>
