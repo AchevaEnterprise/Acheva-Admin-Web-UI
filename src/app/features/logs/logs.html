@@ -40,46 +40,53 @@
   <div class="adm-filters" appPhoneFilters>
     <div class="adm-field">
       <label class="adm-field__label" for="log-assignee">Assigned to</label>
-      <select
-        id="log-assignee"
-        class="adm-select"
-        [value]="query().assignee ?? ''"
-        (change)="onAssignee($event)"
-      >
-        <option value="">Anyone</option>
-        <option value="me">Me ({{ summary()?.mine ?? 0 }} active)</option>
-        <option value="unassigned">Nobody ({{ summary()?.unassigned ?? 0 }} active)</option>
-        @for (admin of admins(); track admin._id) {
-          <option [value]="admin._id">{{ admin.firstname }} {{ admin.lastname }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select
+          id="log-assignee"
+          [value]="query().assignee ?? ''"
+          (selectionChange)="onAssignee($event.value)"
+        >
+          <mat-option value="">Anyone</mat-option>
+          <mat-option value="me">Me ({{ summary()?.mine ?? 0 }} active)</mat-option>
+          <mat-option value="unassigned">Nobody ({{ summary()?.unassigned ?? 0 }} active)</mat-option>
+          @for (admin of admins(); track admin._id) {
+            <mat-option [value]="admin._id">{{ admin.firstname }} {{ admin.lastname }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="log-priority">Priority</label>
-      <select id="log-priority" class="adm-select" (change)="onPriority($event)">
-        <option value="">Any priority</option>
-        @for (priority of priorities; track priority) {
-          <option [value]="priority">{{ priorityLabels[priority] }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="log-priority" [value]="query().priority ?? ''" (selectionChange)="onPriority($event.value)">
+          <mat-option value="">Any priority</mat-option>
+          @for (priority of priorities; track priority) {
+            <mat-option [value]="priority">{{ priorityLabels[priority] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="log-category">Category</label>
-      <select id="log-category" class="adm-select" (change)="onCategory($event)">
-        <option value="">Any category</option>
-        @for (category of categories; track category) {
-          <option [value]="category">{{ categoryLabels[category] }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="log-category" [value]="query().category ?? ''" (selectionChange)="onCategory($event.value)">
+          <mat-option value="">Any category</mat-option>
+          @for (category of categories; track category) {
+            <mat-option [value]="category">{{ categoryLabels[category] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="log-school">School</label>
-      <select id="log-school" class="adm-select" (change)="onSchool($event)">
-        <option value="">Any school</option>
-        @for (school of schools(); track school._id) {
-          <option [value]="school._id">{{ school.name }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="log-school" [value]="query().school ?? ''" (selectionChange)="onSchool($event.value)">
+          <mat-option value="">Any school</mat-option>
+          @for (school of schools(); track school._id) {
+            <mat-option [value]="school._id">{{ school.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field adm-field--search">
       <label class="adm-field__label" for="log-search">Search</label>

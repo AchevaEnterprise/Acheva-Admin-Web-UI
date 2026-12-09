@@ -139,20 +139,21 @@
 
       <div class="adm-field mt-4" style="margin-bottom: 0">
         <label class="adm-field__label" for="ticket-assignee">Assigned to</label>
-        <select
-          id="ticket-assignee"
-          class="adm-select"
-          [value]="t.assignee?._id ?? ''"
-          [disabled]="busy()"
-          (change)="assign($event)"
-        >
-          <option value="">Nobody</option>
-          @for (admin of admins(); track admin._id) {
-            <option [value]="admin._id" [selected]="admin._id === t.assignee?._id">
-              {{ admin.firstname }} {{ admin.lastname }}
-            </option>
-          }
-        </select>
+        <mat-form-field appearance="outline" class="adm-mat">
+          <mat-select
+            id="ticket-assignee"
+            [value]="t.assignee?._id ?? ''"
+            [disabled]="busy()"
+            (selectionChange)="assign($event.value)"
+          >
+            <mat-option value="">Nobody</mat-option>
+            @for (admin of admins(); track admin._id) {
+              <mat-option [value]="admin._id">
+                {{ admin.firstname }} {{ admin.lastname }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
       </div>
     </aside>
   </div>

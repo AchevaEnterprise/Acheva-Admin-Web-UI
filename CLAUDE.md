@@ -57,10 +57,19 @@ reply reaches the student with no reload.
   scrollbar; the harness checks for it.
 - New UI keeps to brand blue and weight ≤ 500: `adm-chip--brand / --tint /
   --outline / --muted`. **The whole console is at weight ≤ 500 and has no
-  green as of 2026-12-08.** `.adm-btn`, table headers, chips and dialog
+  green as of 2026-12-08.** Table headers, chips and dialog
   titles are 500, every `fw-600` is now `fw-500`, and `strong`, `b` and `th`
   are capped at 500 in `styles.scss`. `adm-chip--active` is the brand tint.
   Keep it that way: no `fw-600` and no green.
+- **Buttons and dropdowns (the user, 2026-12-09).** Every button has a
+  border and a 0.875rem, **weight-400** label: `.adm-btn`, the sign-in and
+  invite submits, Material's label tokens in `_button.scss`. A text action
+  is `.adm-link-btn`, a small outline button (`1px solid #2793ff`, radius
+  8 px). **Every dropdown is a `mat-select`** in `mat-form-field
+  appearance="outline" class="adm-mat"` inside `.adm-field`, never a native
+  `<select>`: `.adm-select` is gone. That covers the placement filter, the
+  Lecturers, Students and Logs filters, the ticket form and detail, the
+  Management and Department pickers.
 
 ## School fees & department options (built 2026-11-09)
 

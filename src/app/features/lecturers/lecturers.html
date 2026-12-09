@@ -12,20 +12,24 @@
     <app-placement-filter (changed)="onPlacement($event)" />
     <div class="adm-field">
       <label class="adm-field__label" for="lec-role">Office</label>
-      <select id="lec-role" class="adm-select" (change)="onRole($event)">
-        <option value="">All offices</option>
-        @for (role of roleOptions; track role) {
-          <option [value]="role">{{ roleLabels[role] }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="lec-role" [value]="query().role ?? ''" (selectionChange)="onRole($event.value)">
+          <mat-option value="">All offices</mat-option>
+          @for (role of roleOptions; track role) {
+            <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="lec-status">Status</label>
-      <select id="lec-status" class="adm-select" (change)="onStatus($event)">
-        <option value="">Everyone</option>
-        <option value="ACTIVE">Active</option>
-        <option value="DEACTIVATED">Deactivated</option>
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="lec-status" [value]="query().status ?? ''" (selectionChange)="onStatus($event.value)">
+          <mat-option value="">Everyone</mat-option>
+          <mat-option value="ACTIVE">Active</mat-option>
+          <mat-option value="DEACTIVATED">Deactivated</mat-option>
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field adm-field--search">
       <label class="adm-field__label" for="lec-search">Search</label>

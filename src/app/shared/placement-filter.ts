@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,45 +27,50 @@ export interface IPlacement {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
+  imports: [MatFormFieldModule, MatSelectModule],
   template: `
     <div class="adm-field">
       <label class="adm-field__label" for="pf-school">School</label>
-      <select id="pf-school" class="adm-select" [value]="school()" (change)="onSchool($event)">
-        <option value="">All schools</option>
-        @for (item of schools(); track item._id) {
-          <option [value]="item._id">{{ item.name }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="pf-school" [value]="school()" (selectionChange)="onSchool($event.value)">
+          <mat-option value="">All schools</mat-option>
+          @for (item of schools(); track item._id) {
+            <mat-option [value]="item._id">{{ item.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="pf-faculty">Faculty</label>
-      <select
-        id="pf-faculty"
-        class="adm-select"
-        [value]="faculty()"
-        [disabled]="!school()"
-        (change)="onFaculty($event)"
-      >
-        <option value="">{{ school() ? 'All faculties' : 'Choose a school first' }}</option>
-        @for (item of faculties(); track item._id) {
-          <option [value]="item._id">{{ item.name }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select
+          id="pf-faculty"
+          [value]="faculty()"
+          [disabled]="!school()"
+          (selectionChange)="onFaculty($event.value)"
+        >
+          <mat-option value="">{{ school() ? 'All faculties' : 'Choose a school first' }}</mat-option>
+          @for (item of faculties(); track item._id) {
+            <mat-option [value]="item._id">{{ item.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="pf-department">Department</label>
-      <select
-        id="pf-department"
-        class="adm-select"
-        [value]="department()"
-        [disabled]="!faculty()"
-        (change)="onDepartment($event)"
-      >
-        <option value="">{{ faculty() ? 'All departments' : 'Choose a faculty first' }}</option>
-        @for (item of departments(); track item._id) {
-          <option [value]="item._id">{{ item.name }}</option>
-        }
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select
+          id="pf-department"
+          [value]="department()"
+          [disabled]="!faculty()"
+          (selectionChange)="onDepartment($event.value)"
+        >
+          <mat-option value="">{{ faculty() ? 'All departments' : 'Choose a faculty first' }}</mat-option>
+          @for (item of departments(); track item._id) {
+            <mat-option [value]="item._id">{{ item.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
     </div>
   `,
 })
@@ -83,8 +90,7 @@ export class PlacementFilter implements OnInit {
     this.api.schools().subscribe({ next: (resp) => this.schools.set(resp.data ?? []) });
   }
 
-  onSchool(event: Event): void {
-    const id = (event.target as HTMLSelectElement).value;
+  onSchool(id: string): void {
     this.school.set(id);
     this.faculty.set('');
     this.department.set('');
@@ -96,8 +102,7 @@ export class PlacementFilter implements OnInit {
     this.emit();
   }
 
-  onFaculty(event: Event): void {
-    const id = (event.target as HTMLSelectElement).value;
+  onFaculty(id: string): void {
     this.faculty.set(id);
     this.department.set('');
     this.departments.set([]);
@@ -107,8 +112,8 @@ export class PlacementFilter implements OnInit {
     this.emit();
   }
 
-  onDepartment(event: Event): void {
-    this.department.set((event.target as HTMLSelectElement).value);
+  onDepartment(id: string): void {
+    this.department.set(id);
     this.emit();
   }
 

@@ -46,7 +46,7 @@ export interface IDepartmentDialogResult {
   selector: 'app-department-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule],
   template: `
     <form class="adm-dialog" [formGroup]="form" (ngSubmit)="save()">
       <h2>{{ department ? 'Edit Department' : 'Create Department' }}</h2>
@@ -63,12 +63,13 @@ export interface IDepartmentDialogResult {
       </label>
       <label>
         <span>Number of levels <span class="adm-req">*</span></span>
-        <select class="adm-select" formControlName="levelCount">
-          <option [ngValue]="null" disabled>Choose how many levels</option>
-          @for (count of levelChoices; track count) {
-            <option [ngValue]="count">{{ count }} {{ count === 1 ? 'level' : 'levels' }} · {{ rangeLabel(count) }}</option>
-          }
-        </select>
+        <mat-form-field appearance="outline" class="adm-mat">
+          <mat-select formControlName="levelCount" placeholder="Choose how many levels">
+            @for (count of levelChoices; track count) {
+              <mat-option [value]="count">{{ count }} {{ count === 1 ? 'level' : 'levels' }} · {{ rangeLabel(count) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
         <span class="dep-hint">
           The programme's length. Its last level is final year: students there graduate,
           or go into extra year if they still owe a course.

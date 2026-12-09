@@ -12,29 +12,35 @@
     <app-placement-filter (changed)="onPlacement($event)" />
     <div class="adm-field">
       <label class="adm-field__label" for="stu-level">Level</label>
-      <select id="stu-level" class="adm-select" (change)="onLevel($event)">
-        <option value="">All levels</option>
-        @for (level of levels; track level) {
-          <option [value]="level">{{ level }} level</option>
-        }
-        <option value="600">600 level</option>
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="stu-level" [value]="query().level ?? ''" (selectionChange)="onLevel($event.value)">
+          <mat-option value="">All levels</mat-option>
+          @for (level of levels; track level) {
+            <mat-option [value]="level">{{ level }} level</mat-option>
+          }
+          <mat-option value="600">600 level</mat-option>
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="stu-details">Personal details</label>
-      <select id="stu-details" class="adm-select" (change)="onDetails($event)">
-        <option value="">Any</option>
-        <option value="COMPLETE">Complete</option>
-        <option value="MISSING">Still missing</option>
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="stu-details" [value]="query().details ?? ''" (selectionChange)="onDetails($event.value)">
+          <mat-option value="">Any</mat-option>
+          <mat-option value="COMPLETE">Complete</mat-option>
+          <mat-option value="MISSING">Still missing</mat-option>
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field">
       <label class="adm-field__label" for="stu-status">Status</label>
-      <select id="stu-status" class="adm-select" (change)="onStatus($event)">
-        <option value="">Everyone</option>
-        <option value="ACTIVE">Active</option>
-        <option value="DEACTIVATED">Deactivated</option>
-      </select>
+      <mat-form-field appearance="outline" class="adm-mat">
+        <mat-select id="stu-status" [value]="query().status ?? ''" (selectionChange)="onStatus($event.value)">
+          <mat-option value="">Everyone</mat-option>
+          <mat-option value="ACTIVE">Active</mat-option>
+          <mat-option value="DEACTIVATED">Deactivated</mat-option>
+        </mat-select>
+      </mat-form-field>
     </div>
     <div class="adm-field adm-field--search">
       <label class="adm-field__label" for="stu-search">Search</label>

@@ -132,14 +132,17 @@ const POLL_MS = 60_000;
     }
     .panel__title { font-size: 0.9375rem; font-weight: 500; color: #1f2937; }
     .panel__link {
-      border: none;
-      background: none;
+      border: 1px solid #2793ff;
+      background: #fff;
       color: #2793ff;
       font: inherit;
       font-size: 0.8125rem;
-      font-weight: 500;
+      font-weight: 400;
       cursor: pointer;
-    }
+      padding: 6px 12px;
+      border-radius: 8px;
+      text-decoration: none;
+}
     .panel__empty { margin: 0; padding: 24px 16px; color: #6b7280; font-size: 0.8125rem; }
     .panel__list { margin: 0; padding: 0; list-style: none; }
     .item {

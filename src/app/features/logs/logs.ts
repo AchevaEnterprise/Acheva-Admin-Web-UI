@@ -1,3 +1,5 @@
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -51,7 +53,7 @@ const PAGE_SIZE = 20;
   selector: 'app-logs',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Pager, PhoneFilters, SkeletonTable],
+  imports: [DatePipe, Pager, PhoneFilters, SkeletonTable, MatFormFieldModule, MatSelectModule],
   templateUrl: './logs.html',
 })
 export class Logs implements OnInit {
@@ -99,22 +101,20 @@ export class Logs implements OnInit {
     this.patch({ status });
   }
 
-  onPriority(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as TicketPriority | '';
+  onPriority(value: TicketPriority | ''): void {
     this.patch({ priority: value || undefined });
   }
 
-  onCategory(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as TicketCategory | '';
+  onCategory(value: TicketCategory | ''): void {
     this.patch({ category: value || undefined });
   }
 
-  onSchool(event: Event): void {
-    this.patch({ school: (event.target as HTMLSelectElement).value || undefined });
+  onSchool(value: string): void {
+    this.patch({ school: value || undefined });
   }
 
-  onAssignee(event: Event): void {
-    this.patch({ assignee: (event.target as HTMLSelectElement).value || undefined });
+  onAssignee(value: string): void {
+    this.patch({ assignee: value || undefined });
   }
 
   onSearch(event: Event): void {
