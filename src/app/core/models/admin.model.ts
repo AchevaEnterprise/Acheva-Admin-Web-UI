@@ -539,16 +539,23 @@ export interface IAdminNotification {
 
 export type ManagementOffice = 'DVC' | 'EXAMS_RECORDS';
 
+/**
+ * Every office a management account can hold. A department office
+ * (2026-12-13) is invited by its department's Head, never from here, so it
+ * shows in the lists but has no invite card.
+ */
+export type ManagementAccountOffice = ManagementOffice | 'DEPARTMENT_OFFICE';
+
 export interface IManagementAccountRow {
   readonly _id: string;
   readonly email: string;
   readonly titles?: string[];
   readonly firstname: string | null;
   readonly lastname: string | null;
-  readonly office: ManagementOffice;
+  readonly office: ManagementAccountOffice;
   readonly isTeamHead: boolean;
   readonly isActive: boolean;
-  /** "DVC" · "Head, Exams & Records" · "Exams & Records" */
+  /** "DVC (Acad)" · "Head, Exams & Records" · "Exams & Records" · "Mathematics Office" */
   readonly officeTitle: string;
   readonly createdAt: string;
   /** A new DVC has been recorded and has not signed in yet (2026-12-08). */
@@ -560,7 +567,7 @@ export interface IManagementAccountRow {
 export interface IManagementInviteRow {
   readonly _id: string;
   readonly email: string;
-  readonly office: ManagementOffice;
+  readonly office: ManagementAccountOffice;
   readonly isTeamHead: boolean;
   readonly officeTitle: string;
   readonly expiresAt: string;
