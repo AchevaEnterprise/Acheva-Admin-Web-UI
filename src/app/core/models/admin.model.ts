@@ -192,6 +192,13 @@ export interface ICurriculumRow {
   readonly groupMinRequired: number | null;
   readonly level: string;
   readonly semester: string;
+  /**
+   * The department options this row is for (2026-12-12). Empty = every
+   * student. A Pure Mathematics row is registered only for students in Pure
+   * Mathematics, as its own type.
+   */
+  readonly options?: readonly string[];
+  readonly optionNames?: readonly string[];
 }
 
 export interface ICurriculumImportReport {
@@ -206,7 +213,46 @@ export interface ICurriculumImportReport {
     issue: string;
   }>;
   readonly rowErrors: string[];
+  /**
+   * Semesters not imported: their compulsory courses and required electives
+   * come to more than their minimum (the user, 2026-12-13). Importing again
+   * with `raiseMinimums` raises each and imports them.
+   */
+  readonly minimumsBelowRequired?: ReadonlyArray<{
+    department: string;
+    level: string;
+    semester: string;
+    currentMinimum: number;
+    requiredMinimum: number;
+  }>;
+  readonly minimumsRaised?: ReadonlyArray<{
+    department: string;
+    level: string;
+    semester: string;
+    from: number;
+    to: number;
+  }>;
 }
+
+/** A semester's minimum load, as `GET /curriculum/block-settings` gives it. */
+export interface IBlockMinimum {
+  /** What every load check uses: what was set, and never below `requiredUnits`. */
+  readonly minUnits: number;
+  /** What staff set, or null (the global 15 applies). */
+  readonly setMinUnits: number | null;
+  /** Compulsory courses + the cheapest required electives (no SIWES). */
+  readonly requiredUnits: number;
+}
+
+/** What one planned curriculum row would do to its semester's minimum. */
+export interface ICurriculumEntryCheck {
+  readonly requiredMinimum: number;
+  readonly currentMinimum: number;
+  readonly raiseNeeded: boolean;
+  readonly code: 'MINIMUM_BELOW_REQUIRED' | 'REQUIRED_ABOVE_CAP' | null;
+  readonly message: string | null;
+}
+
 
 export interface ISchoolSettings {
   readonly _id: string;

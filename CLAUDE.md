@@ -125,6 +125,15 @@ reply reaches the student with no reload.
   without a count keep 100–500.
 - **Menu order**: Schools → Faculty → Department → Courses (the order they
   are set up in).
+- **Courses by option** (compulsory registration, the user, 2026-12-12):
+  where a department has active options, the curriculum table gains an
+  **Option** column ("Pure Mathematics", or "Everyone") with **Change**,
+  which opens `CurriculumOptionDialog` (a multi `mat-select`; none = every
+  student). The add-course dialog has the same picker. The engine registers
+  a student only for rows that are theirs (`rowsForOption` in the API).
+  `core/department-options.ts` (`activeOptions`) is the one source. The
+  Registration page's copy now says Acheva registers students when their
+  fees clear, and the closing date only governs elective changes.
 - **The header bell is real** (`layout/notification-bell.ts`): polls
   `GET /notifications` every minute, unread count in brand blue, a panel
   with mark-one / mark-all read. First use: a Head changing their dues
@@ -178,6 +187,22 @@ A Head's, Dean's or DVC's account belongs to the office; the holder changes.
   rule. **Zoneless gotcha for harnesses**: a dialog's DOM lands a frame before
   its form binds, so typing at once is overwritten by the control's initial
   value — wait for the heading's text first.
+
+## A semester's minimum (2026-12-13)
+
+A semester's minimum can never be below its compulsory units plus the
+required electives (the rule is in the root `CLAUDE.md`).
+- **Courses page**: the minimum box starts at the required figure. Save
+  stays off below it, and a note (`data-testid="block-min-note"`) says what
+  the compulsory courses come to. A minimum stored before the rule shows a
+  warning.
+- **Create Course** (Courses and Dashboard) and the **Option** editor call
+  `checkCurriculumEntry` first. `askToRaiseMinimum`
+  (`core/curriculum-minimum.ts`) then either confirms the raise, which is
+  sent as `raiseMinimumTo` with the row, or explains why the course cannot
+  be added (over 24).
+- **Import**: refused semesters are listed, with an offer to import again
+  with `raiseMinimums=true`. The report lists the minimums it raised.
 
 ## Phones (2026-11-30)
 

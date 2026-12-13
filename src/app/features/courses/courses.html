@@ -117,27 +117,48 @@
           class="adm-input"
           style="width: 80px; padding: 6px 10px"
           type="number"
-          min="0"
-          max="30"
+          [min]="blockMinimum()?.requiredUnits ?? 0"
+          max="24"
           [value]="blockMinUnits()"
+          [attr.aria-invalid]="blockMinTooLow()"
+          aria-describedby="block-min-note"
           (input)="onBlockMinInput($event)"
         />
         <button
           type="button"
           class="adm-btn adm-btn--outline"
           style="padding: 6px 14px"
-          [disabled]="savingBlockMin()"
+          [disabled]="savingBlockMin() || blockMinTooLow()"
           (click)="saveBlockMin()"
         >
           Save
         </button>
       </span>
     </div>
+    @if (blockMinimum(); as minimum) {
+      <p id="block-min-note" class="acva-caption m-0 mb-2" [class.text-neutral-500]="!blockMinTooLow()"
+        [class.block-min-warning]="blockMinTooLow() || blockMinStale()" data-testid="block-min-note">
+        @if (blockMinTooLow()) {
+          The compulsory courses and required electives come to {{ minimum.requiredUnits }} units,
+          so the minimum cannot be below {{ minimum.requiredUnits }}.
+        } @else if (blockMinStale()) {
+          The minimum was set to {{ minimum.setMinUnits ?? 15 }}, below the
+          {{ minimum.requiredUnits }} units of compulsory courses and required electives.
+          Acheva uses {{ minimum.requiredUnits }} until you save a minimum.
+        } @else {
+          Compulsory courses and required electives: {{ minimum.requiredUnits }} units. The
+          minimum cannot be lower, or a student could leave a compulsory course out.
+        }
+      </p>
+    }
     <div style="overflow-x: auto">
       <table class="adm-table">
         <thead>
           <tr>
             <th>Code</th><th>Title</th><th>Units</th><th>Type</th><th>Elective Group</th>
+            @if (departmentOptions().length > 0) {
+              <th>Option</th>
+            }
           </tr>
         </thead>
         <tbody>
@@ -156,7 +177,22 @@
                   {{ row.courseType }}
                 </span>
               </td>
-              <td>{{ row.electiveGroup || '—' }}</td>
+              <td data-label="Elective group">{{ row.electiveGroup || '—' }}</td>
+              @if (departmentOptions().length > 0) {
+                <td data-label="Option">
+                  <span class="cur-option">
+                    {{ row.optionNames?.length ? row.optionNames!.join(', ') : 'Every student' }}
+                    <button
+                      type="button"
+                      class="adm-link-btn"
+                      [attr.aria-label]="'Set the option for ' + row.course.courseCode"
+                      (click)="editOptions(row)"
+                    >
+                      Change
+                    </button>
+                  </span>
+                </td>
+              }
             </tr>
           }
         </tbody>
@@ -172,6 +208,17 @@
       {{ importReport.rowsReceived }} rows · {{ importReport.entriesCreated }} created ·
       {{ importReport.entriesUpdated }} updated · {{ importReport.coursesCreated }} new courses
     </p>
+    @if (importReport.minimumsRaised?.length) {
+      <p class="acva-para-1 fw-500">Minimums raised</p>
+      <ul class="acva-para-1">
+        @for (row of importReport.minimumsRaised; track $index) {
+          <li>
+            {{ row.department }} {{ row.level }} Level {{ row.semester }}: {{ row.from }} →
+            {{ row.to }} units
+          </li>
+        }
+      </ul>
+    }
     @if (importReport.rowErrors.length > 0) {
       <p class="acva-para-1 fw-500" style="color: #b91c1c">Row errors</p>
       <ul class="acva-para-1" style="color: #b91c1c">

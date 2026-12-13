@@ -21,6 +21,8 @@ import {
   IManagementInviteRow,
   ManagementOffice,
   ICreateCoursePayload,
+  IBlockMinimum,
+  ICurriculumEntryCheck,
   ICurriculumImportReport,
   ICurriculumRow,
   IDepartment,
@@ -364,14 +366,20 @@ export class AdminApiService {
     });
   }
 
+  /**
+   * `raiseMinimums`: the admin confirmed raising each semester's minimum to
+   * what its compulsory courses and required electives come to.
+   */
   importCurriculum(
     schoolId: string,
     file: File,
+    raiseMinimums = false,
   ): Observable<IAPIResponse<ICurriculumImportReport>> {
     const form = new FormData();
     form.append('file', file);
     return this.http.post<IAPIResponse<ICurriculumImportReport>>(
-      `${this.base}/curriculum/import?schoolId=${schoolId}`,
+      `${this.base}/curriculum/import?schoolId=${schoolId}` +
+        (raiseMinimums ? '&raiseMinimums=true' : ''),
       form,
     );
   }
@@ -396,6 +404,10 @@ export class AdminApiService {
       type: string;
       electiveGroup?: string;
       groupMinRequired?: number;
+      /** Department option ids; empty or absent = every student. */
+      options?: string[];
+      /** Set once the admin confirmed raising the semester's minimum. */
+      raiseMinimumTo?: number;
     },
   ): Observable<IAPIResponse<{ saved: boolean; blockIssues: unknown[] }>> {
     return this.http.post<IAPIResponse<{ saved: boolean; blockIssues: unknown[] }>>(
@@ -404,16 +416,41 @@ export class AdminApiService {
     );
   }
 
+  /**
+   * What one planned row would do to its semester's minimum, writing
+   * nothing. Asked before a course is created, so a refusal never leaves a
+   * course outside the curriculum.
+   */
+  checkCurriculumEntry(
+    schoolId: string,
+    body: {
+      departmentId: string;
+      courseId?: string;
+      level: string;
+      semester: string;
+      units: number;
+      type: string;
+      electiveGroup?: string;
+      groupMinRequired?: number;
+      options?: string[];
+    },
+  ): Observable<IAPIResponse<ICurriculumEntryCheck>> {
+    return this.http.post<IAPIResponse<ICurriculumEntryCheck>>(
+      `${this.base}/curriculum/entry/check?schoolId=${schoolId}`,
+      body,
+    );
+  }
+
   blockMinUnits(
     departmentId: string,
     level: string,
     semester: string,
-  ): Observable<IAPIResponse<{ minUnits: number }>> {
+  ): Observable<IAPIResponse<IBlockMinimum>> {
     const params = new HttpParams()
       .append('departmentId', departmentId)
       .append('level', level)
       .append('semester', semester);
-    return this.http.get<IAPIResponse<{ minUnits: number }>>(
+    return this.http.get<IAPIResponse<IBlockMinimum>>(
       `${this.base}/curriculum/block-settings`,
       { params },
     );

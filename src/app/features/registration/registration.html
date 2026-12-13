@@ -2,7 +2,8 @@
   <div>
     <h2 class="acva-heading-5 fw-500 m-0">Course Registration</h2>
     <p class="acva-para-1 text-neutral-500 m-0">
-      Students register their own courses. This page decides when they can.
+      Acheva registers each student's courses the moment their school fees clear the
+      semester. This page decides how long students may change the electives picked for them.
     </p>
   </div>
 </div>
@@ -27,8 +28,8 @@
   @switch (windowState()) {
     @case ('UNCONFIGURED') {
       <p class="reg-state reg-state--missing">
-        <strong>No closing date set.</strong> Students cannot register, and
-        nobody will be auto-registered. Set one below.
+        <strong>No closing date set.</strong> Courses are still registered as fees are
+        paid, but every school needs a closing date for elective changes. Set one below.
       </p>
     }
     @case ('OPEN') {
@@ -37,8 +38,7 @@
         @if (current()?.registrationGate === 'OPEN') {
           The gate is forced open, so the closing date is being ignored.
         } @else {
-          {{ daysLeft() }} day(s) left. When it closes, any student who has not
-          registered is registered automatically.
+          {{ daysLeft() }} day(s) left for students to change their electives.
         }
       </p>
     }
@@ -48,8 +48,8 @@
         @if (current()?.registrationGate === 'CLOSED') {
           The gate is forced closed.
         } @else {
-          The closing date has passed. Students can no longer register or
-          change courses; anyone unregistered has been swept automatically.
+          The closing date has passed. Students can no longer change their electives;
+          a student who pays now is still registered automatically.
         }
       </p>
     }
@@ -68,9 +68,9 @@
         formControlName="registrationDeadline"
       />
       <p class="acva-caption text-neutral-500 mt-1">
-        After this date students can neither register nor change their courses,
-        and every student without a registration is registered automatically
-        using the normal guidelines.
+        After this date students can no longer change their electives. Registration
+        itself never waits on it: Acheva registers a student's courses as soon as
+        their school fees clear the semester.
       </p>
       @if (
         form.controls.registrationDeadline.touched &&
@@ -96,7 +96,7 @@
         formControlName="registrationGraceDays"
       />
       <p class="acva-caption text-neutral-500 mt-1">
-        How long a student may change electives after registering. Whichever
+        How long a student may change electives after Acheva registers them. Whichever
         comes first — this window or the closing date — ends their edits.
       </p>
     </div>
@@ -151,7 +151,7 @@
     </button>
   </div>
   <p class="acva-caption text-neutral-500 mt-2">
-    Forcing the gate <strong>open</strong> also suspends the automatic sweep —
-    nobody is auto-registered while registration is still open.
+    The gate only decides whether students may change their electives. Courses are
+    registered automatically as school fees are paid, whatever the gate says.
   </p>
 </section>

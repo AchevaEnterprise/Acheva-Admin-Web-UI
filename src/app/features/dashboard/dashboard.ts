@@ -7,6 +7,8 @@ import {
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
+import { switchMap } from 'rxjs';
+import { askToRaiseMinimum } from '../../core/curriculum-minimum';
 import { IOverview, ISchool, ISchoolPayload } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -101,40 +103,66 @@ export class Dashboard implements OnInit {
       .afterClosed()
       .subscribe((payload) => {
         if (!payload) return;
-        const { classification, electiveGroup, groupMinRequired, ...course } =
+        const { classification, electiveGroup, groupMinRequired, options, ...course } =
           payload;
-        this.api.createCourse(course).subscribe({
-          next: (resp) => {
-            const created = resp.data as { _id?: string } | undefined;
-            if (!created?._id) {
-              this.toast.success('Course created.');
-              return;
-            }
-            this.api
-              .upsertCurriculumEntry(course.school, {
-                departmentId: course.department,
-                courseId: created._id,
-                level: course.level,
-                semester: course.semester,
-                units: course.courseLoad,
-                type: classification,
-                electiveGroup: electiveGroup || undefined,
-                groupMinRequired: electiveGroup ? groupMinRequired : undefined,
-              })
-              .subscribe({
-                next: () =>
-                  this.toast.success(
-                    `Course created and classified as ${classification}.`
-                  ),
-                error: () =>
-                  this.toast.error(
-                    'Course created, but classification failed — add it via curriculum import.'
-                  ),
+        const entry = {
+          departmentId: course.department,
+          level: course.level,
+          semester: course.semester,
+          units: course.courseLoad,
+          type: classification,
+          electiveGroup: electiveGroup || undefined,
+          groupMinRequired: electiveGroup ? groupMinRequired : undefined,
+          options,
+        };
+        // The semester's minimum may need raising (2026-12-13): asked before
+        // the course exists, so "no" leaves nothing half made.
+        this.api
+          .checkCurriculumEntry(course.school, entry)
+          .pipe(
+            switchMap((check) =>
+              askToRaiseMinimum(this.dialog, check.data, (message) => this.toast.error(message)),
+            ),
+          )
+          .subscribe({
+            next: (decision) => {
+              if (!decision.proceed) return;
+              this.api.createCourse(course).subscribe({
+                next: (resp) => {
+                  const created = resp.data as { _id?: string } | undefined;
+                  if (!created?._id) {
+                    this.toast.success('Course created.');
+                    return;
+                  }
+                  this.api
+                    .upsertCurriculumEntry(course.school, {
+                      ...entry,
+                      courseId: created._id,
+                      raiseMinimumTo: decision.raiseMinimumTo,
+                    })
+                    .subscribe({
+                      next: () =>
+                        this.toast.success(
+                          `Course created and classified as ${classification}.` +
+                            (decision.raiseMinimumTo
+                              ? ` The semester's minimum is now ${decision.raiseMinimumTo} units.`
+                              : ''),
+                        ),
+                      error: (err) =>
+                        this.toast.error(
+                          apiMessage(
+                            err,
+                            'Course created, but classification failed — add it via curriculum import.',
+                          ),
+                        ),
+                    });
+                },
+                error: (err) =>
+                  this.toast.error(err?.error?.message ?? 'Could not create course.'),
               });
-          },
-          error: (err) =>
-            this.toast.error(err?.error?.message ?? 'Could not create course.'),
-        });
+            },
+            error: (err) => this.toast.error(apiMessage(err, 'Could not check the semester.')),
+          });
       });
   }
 

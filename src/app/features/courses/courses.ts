@@ -20,18 +20,23 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
-import { finalize } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 import { SEMESTERS } from '../../core/constants';
+import { askToRaiseMinimum, refusedSemesters } from '../../core/curriculum-minimum';
 import { levelsFor } from '../../core/department-levels';
+import { activeOptions } from '../../core/department-options';
 import {
+  IBlockMinimum,
   ICurriculumImportReport,
   ICurriculumRow,
   IDepartment,
+  IDepartmentOption,
   IFaculty,
   ISchool,
 } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { SkeletonTable } from '../../shared/skeleton';
 
 // ─── Create Course dialog (per Figma) ────────────────────────────────────────
@@ -175,6 +180,23 @@ interface ICourseDialogContext {
         }
       }
 
+      @if (departmentOptions().length > 0) {
+        <label>
+          Option <small>(leave empty if every student takes it)</small>
+          <mat-form-field appearance="outline" class="adm-mat">
+            <mat-select formControlName="options" multiple placeholder="Every student">
+              @for (option of departmentOptions(); track option._id) {
+                <mat-option [value]="option._id">{{ option.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <span class="acva-caption text-neutral-500">
+            Pick an option when only its students take this course. Acheva registers it for
+            them alone.
+          </span>
+        </label>
+      }
+
       <label>
         Course Load
         <span style="display: flex; align-items: center; gap: 10px">
@@ -211,6 +233,10 @@ export class CourseDialog {
   readonly levels = computed(() =>
     levelsFor(this.departments().find((d) => d._id === this.departmentId())),
   );
+  /** The chosen department's live options (Pure / Industrial Mathematics…). */
+  readonly departmentOptions = computed(() =>
+    activeOptions(this.departments().find((d) => d._id === this.departmentId())),
+  );
 
   form = new FormGroup({
     semester: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -228,6 +254,7 @@ export class CourseDialog {
     classification: new FormControl('COMPULSORY', { nonNullable: true }),
     electiveGroup: new FormControl('', { nonNullable: true }),
     groupMinRequired: new FormControl(1, { nonNullable: true }),
+    options: new FormControl<string[]>([], { nonNullable: true }),
   });
 
   onSchool(): void {
@@ -243,6 +270,7 @@ export class CourseDialog {
 
   onDepartment(): void {
     this.departmentId.set(this.form.controls.department.value);
+    this.form.patchValue({ options: [] });
     if (!this.levels().includes(this.form.controls.level.value)) {
       this.form.patchValue({ level: '' });
     }
@@ -272,6 +300,60 @@ export class CourseDialog {
   }
 }
 
+// ─── Which option a curriculum row is for (2026-12-12) ───────────────────────
+
+interface IRowOptionsContext {
+  row: ICurriculumRow;
+  departmentOptions: IDepartmentOption[];
+}
+
+@Component({
+  selector: 'app-curriculum-option-dialog',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule],
+  template: `
+    <form class="adm-dialog" (submit)="$event.preventDefault(); save()">
+      <h2>Option for {{ context.row.course.courseCode }}</h2>
+      <p>
+        Leave it empty if every student at this level takes the course. Pick an option when only
+        its students do: Acheva then registers it for them alone, as
+        {{ context.row.courseType.toLowerCase() }}.
+      </p>
+      <div class="adm-field">
+        <span class="adm-field__label" id="row-options-label">Option</span>
+        <mat-form-field appearance="outline" class="adm-mat">
+          <mat-select
+            [formControl]="options"
+            multiple
+            placeholder="Every student"
+            aria-labelledby="row-options-label"
+          >
+            @for (option of context.departmentOptions; track option._id) {
+              <mat-option [value]="option._id">{{ option.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="adm-dialog__actions">
+        <button type="button" class="adm-btn adm-btn--outline" (click)="ref.close()">Cancel</button>
+        <button type="submit" class="adm-btn">Save</button>
+      </div>
+    </form>
+  `,
+})
+export class CurriculumOptionDialog {
+  readonly ref = inject(MatDialogRef<CurriculumOptionDialog>);
+  readonly context = inject<IRowOptionsContext>(MAT_DIALOG_DATA);
+  readonly options = new FormControl<string[]>([...(this.context.row.options ?? [])], {
+    nonNullable: true,
+  });
+
+  save(): void {
+    this.ref.close(this.options.value);
+  }
+}
+
 // ─── Page: curriculum manager ────────────────────────────────────────────────
 
 @Component({
@@ -280,6 +362,10 @@ export class CourseDialog {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatFormFieldModule, MatSelectModule, SkeletonTable],
   templateUrl: './courses.html',
+  styles: [
+    '.cur-option { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }',
+    '.block-min-warning { background: rgba(119, 187, 255, 0.18); color: #1f2937; padding: 8px 12px; border-radius: 8px; }',
+  ],
 })
 export class Courses implements OnInit {
   private readonly api = inject(AdminApiService);
@@ -305,9 +391,25 @@ export class Courses implements OnInit {
   readonly levels = computed(() =>
     levelsFor(this.departments().find((d) => d._id === this.selectedDepartmentId())),
   );
+  /** The selected department's live options — empty when it has none. */
+  readonly departmentOptions = computed(() =>
+    activeOptions(this.departments().find((d) => d._id === this.selectedDepartmentId())),
+  );
   /** The selected block's minimum unit load (override or the global 15). */
   blockMinUnits = signal<number>(15);
+  /** What the block's minimum must at least be, and what was set. */
+  blockMinimum = signal<IBlockMinimum | null>(null);
   savingBlockMin = signal(false);
+  /** The minimum typed is below what every student must take (2026-12-13). */
+  readonly blockMinTooLow = computed(() => {
+    const minimum = this.blockMinimum();
+    return !!minimum && this.blockMinUnits() < minimum.requiredUnits;
+  });
+  /** A minimum set before the rule, below what the courses now need. */
+  readonly blockMinStale = computed(() => {
+    const minimum = this.blockMinimum();
+    return !!minimum && (minimum.setMinUnits ?? 15) < minimum.requiredUnits;
+  });
 
   ngOnInit(): void {
     this.api.schools().subscribe({
@@ -404,7 +506,10 @@ export class Courses implements OnInit {
         this.selectedSemester(),
       )
       .subscribe({
-        next: (resp) => this.blockMinUnits.set(resp.data?.minUnits ?? 15),
+        next: (resp) => {
+          this.blockMinimum.set(resp.data ?? null);
+          this.blockMinUnits.set(resp.data?.minUnits ?? 15);
+        },
       });
     this.loading.set(true);
     this.api
@@ -441,10 +546,12 @@ export class Courses implements OnInit {
       })
       .pipe(finalize(() => this.savingBlockMin.set(false)))
       .subscribe({
-        next: () =>
+        next: () => {
           this.toast.success(
             `Minimum load for this block set to ${this.blockMinUnits()} units.`,
-          ),
+          );
+          this.load();
+        },
         error: (err) =>
           this.toast.error(err?.error?.message ?? 'Could not save the minimum.'),
       });
@@ -455,14 +562,44 @@ export class Courses implements OnInit {
     const file = input.files?.[0];
     input.value = '';
     if (!file || !this.selectedSchoolId()) return;
+    this.importFile(file, false);
+  }
 
+  /**
+   * A semester whose compulsory courses and required electives come to more
+   * than its minimum is left out of the import (2026-12-13). The admin is
+   * then asked to raise those minimums, and the same file goes again.
+   */
+  private importFile(file: File, raiseMinimums: boolean): void {
     this.importing.set(true);
     this.api
-      .importCurriculum(this.selectedSchoolId(), file)
+      .importCurriculum(this.selectedSchoolId(), file, raiseMinimums)
       .pipe(finalize(() => this.importing.set(false)))
       .subscribe({
         next: (resp) => {
           this.report.set(resp.data);
+          const refused = resp.data.minimumsBelowRequired ?? [];
+          if (refused.length && !raiseMinimums) {
+            this.dialog
+              .open<ConfirmDialog, IConfirmData, boolean>(ConfirmDialog, {
+                data: {
+                  title: 'Raise these minimums?',
+                  message:
+                    `${refused.length} semester${refused.length === 1 ? ' was' : 's were'} not ` +
+                    `imported because the compulsory courses and required electives come to ` +
+                    `more than the minimum (${refusedSemesters(refused)}). A student could ` +
+                    `otherwise register the minimum and leave compulsory courses out. ` +
+                    `Raise each minimum to its courses and import them?`,
+                  confirmLabel: 'Raise and import',
+                },
+              })
+              .afterClosed()
+              .subscribe((ok) => {
+                if (ok) this.importFile(file, true);
+                else this.load();
+              });
+            return;
+          }
           const issues =
             resp.data.rowErrors.length + resp.data.blockIssues.length;
           if (issues) {
@@ -481,6 +618,64 @@ export class Courses implements OnInit {
       });
   }
 
+  /**
+   * Set which option a row is for. The upsert replaces the whole row, so
+   * everything else is sent as it stands.
+   */
+  editOptions(row: ICurriculumRow): void {
+    this.dialog
+      .open(CurriculumOptionDialog, {
+        data: { row, departmentOptions: this.departmentOptions() },
+      })
+      .afterClosed()
+      .subscribe((options: string[] | undefined) => {
+        if (!options) return;
+        const body = {
+          departmentId: this.selectedDepartmentId(),
+          courseId: row.course._id,
+          level: row.level,
+          semester: row.semester,
+          units: row.units,
+          type: row.courseType,
+          electiveGroup: row.electiveGroup ?? undefined,
+          groupMinRequired: row.electiveGroup ? (row.groupMinRequired ?? 1) : undefined,
+          options,
+        };
+        // Taking a course off an option can make that option's courses
+        // heavier than the minimum: ask before saving.
+        this.api
+          .checkCurriculumEntry(this.selectedSchoolId(), body)
+          .pipe(
+            switchMap((check) =>
+              askToRaiseMinimum(this.dialog, check.data, (message) => this.toast.error(message)),
+            ),
+          )
+          .subscribe((decision) => {
+            if (!decision.proceed) return;
+            this.api
+              .upsertCurriculumEntry(this.selectedSchoolId(), {
+                ...body,
+                raiseMinimumTo: decision.raiseMinimumTo,
+              })
+              .subscribe({
+                next: (resp) => {
+                  const issues = resp.data?.blockIssues?.length ?? 0;
+                  this.toast.success(
+                    `${row.course.courseCode} saved.` +
+                      (decision.raiseMinimumTo
+                        ? ` The minimum is now ${decision.raiseMinimumTo} units.`
+                        : '') +
+                      (issues ? ` ${issues} block issue(s) — check the block.` : ''),
+                  );
+                  this.load();
+                },
+                error: (err) =>
+                  this.toast.error(err?.error?.message ?? 'Could not save the option.'),
+              });
+          });
+      });
+  }
+
   downloadTemplate(): void {
     window.open(this.api.curriculumTemplateUrl, '_blank');
   }
@@ -491,46 +686,70 @@ export class Courses implements OnInit {
       .afterClosed()
       .subscribe((payload) => {
         if (!payload) return;
-        const { classification, electiveGroup, groupMinRequired, ...course } =
+        const { classification, electiveGroup, groupMinRequired, options, ...course } =
           payload;
-        this.api.createCourse(course).subscribe({
-          next: (resp) => {
-            const created = resp.data as { _id?: string } | undefined;
-            if (!created?._id) {
-              this.toast.success('Course created.');
-              return;
-            }
-            // Classify it in the department's curriculum right away.
-            this.api
-              .upsertCurriculumEntry(course.school, {
-                departmentId: course.department,
-                courseId: created._id,
-                level: course.level,
-                semester: course.semester,
-                units: course.courseLoad,
-                type: classification,
-                electiveGroup: electiveGroup || undefined,
-                groupMinRequired: electiveGroup ? groupMinRequired : undefined,
-              })
-              .subscribe({
-                next: (entryResp) => {
-                  const issues = entryResp.data?.blockIssues?.length ?? 0;
-                  this.toast.success(
-                    `Course created and classified as ${classification}.` +
-                      (issues ? ` ${issues} block issue(s) — check the block.` : '')
-                  );
-                  this.load();
+        const entry = {
+          departmentId: course.department,
+          level: course.level,
+          semester: course.semester,
+          units: course.courseLoad,
+          type: classification,
+          electiveGroup: electiveGroup || undefined,
+          groupMinRequired: electiveGroup ? groupMinRequired : undefined,
+          options,
+        };
+        // Ask about the semester's minimum BEFORE creating the course, so a
+        // "no" leaves nothing half made.
+        this.api
+          .checkCurriculumEntry(course.school, entry)
+          .pipe(
+            switchMap((check) =>
+              askToRaiseMinimum(this.dialog, check.data, (message) => this.toast.error(message)),
+            ),
+          )
+          .subscribe({
+            next: (decision) => {
+              if (!decision.proceed) return;
+              this.api.createCourse(course).subscribe({
+                next: (resp) => {
+                  const created = resp.data as { _id?: string } | undefined;
+                  if (!created?._id) {
+                    this.toast.success('Course created.');
+                    return;
+                  }
+                  // Classify it in the department's curriculum right away.
+                  this.api
+                    .upsertCurriculumEntry(course.school, {
+                      ...entry,
+                      courseId: created._id,
+                      raiseMinimumTo: decision.raiseMinimumTo,
+                    })
+                    .subscribe({
+                      next: (entryResp) => {
+                        const issues = entryResp.data?.blockIssues?.length ?? 0;
+                        this.toast.success(
+                          `Course created and classified as ${classification}.` +
+                            (decision.raiseMinimumTo
+                              ? ` The semester's minimum is now ${decision.raiseMinimumTo} units.`
+                              : '') +
+                            (issues ? ` ${issues} block issue(s) — check the block.` : ''),
+                        );
+                        this.load();
+                      },
+                      error: (err) =>
+                        this.toast.error(
+                          err?.error?.message ??
+                            'Course created, but classification failed — add it via curriculum import.',
+                        ),
+                    });
                 },
                 error: (err) =>
-                  this.toast.error(
-                    err?.error?.message ??
-                      'Course created, but classification failed — add it via curriculum import.'
-                  ),
+                  this.toast.error(err?.error?.message ?? 'Could not create course.'),
               });
-          },
-          error: (err) =>
-            this.toast.error(err?.error?.message ?? 'Could not create course.'),
-        });
+            },
+            error: (err) =>
+              this.toast.error(err?.error?.message ?? 'Could not check the semester.'),
+          });
       });
   }
 }
