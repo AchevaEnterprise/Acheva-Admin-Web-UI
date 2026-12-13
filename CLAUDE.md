@@ -195,3 +195,26 @@ support desk shows the queue or one ticket, full screen.
 - There is **no `lint` script** in this repo; `ng build` is the gate.
 - `ToastService` exposes `success(message)` / `error(message)` only.
 - Shared primitives are flat files: `shared/skeleton.ts`, `shared/confirm-dialog.ts`.
+
+## Security: what may be typed, and encrypted bodies (2026-12-13)
+
+The rules are in the root `CLAUDE.md` ("Security hardening").
+
+- `core/security/input-policy.ts` is a hand-kept copy of the API's (and of
+  the other three apps'): change one, change all five.
+  `installInputGuard()` in `main.ts` applies it to every input, textarea
+  and contenteditable as you type: a 500 limit (1000 in a textarea), a
+  refused character dropped, a one-line hint under the field. The API
+  judges by the key it receives (`fieldKind`), so a letter-length field
+  must reach it under a long key name (`reason`, `note`, `description`,
+  `body`…).
+- `core/security/payload.interceptor.ts` (last in `app.config.ts`) seals
+  every JSON body to the API with `X-Acheva-Payload: v1` and opens sealed
+  answers and errors; `FormData` uploads go as they are. The message
+  stream (`features/support/messaging.service.ts`) sends the header and opens each frame with
+  `openSseFrame`.
+- The key: `ACHEVA_PAYLOAD_KEY` in `.env` (see `.env.example`) and on
+  Vercel, the same value as the API's `PAYLOAD_ENCRYPTION_KEY`.
+  `scripts/payload-key.mjs` writes it into the git-ignored
+  `src/environments/payload-key.ts` before start, build and test; a
+  Vercel/CI build without it fails on purpose.

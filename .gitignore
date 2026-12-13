@@ -41,3 +41,7 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Payload encryption key (local) and the file generated from it
+.env
+src/environments/payload-key.ts
