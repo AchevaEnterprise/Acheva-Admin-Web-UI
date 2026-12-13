@@ -125,6 +125,15 @@ reply reaches the student with no reload.
   without a count keep 100–500.
 - **Menu order**: Schools → Faculty → Department → Courses (the order they
   are set up in).
+- **Courses by option** (compulsory registration, the user, 2026-12-12):
+  where a department has active options, the curriculum table gains an
+  **Option** column ("Pure Mathematics", or "Everyone") with **Change**,
+  which opens `CurriculumOptionDialog` (a multi `mat-select`; none = every
+  student). The add-course dialog has the same picker. The engine registers
+  a student only for rows that are theirs (`rowsForOption` in the API).
+  `core/department-options.ts` (`activeOptions`) is the one source. The
+  Registration page's copy now says Acheva registers students when their
+  fees clear, and the closing date only governs elective changes.
 - **The header bell is real** (`layout/notification-bell.ts`): polls
   `GET /notifications` every minute, unread count in brand blue, a panel
   with mark-one / mark-all read. First use: a Head changing their dues
@@ -179,6 +188,22 @@ A Head's, Dean's or DVC's account belongs to the office; the holder changes.
   its form binds, so typing at once is overwritten by the control's initial
   value — wait for the heading's text first.
 
+## A semester's minimum (2026-12-13)
+
+A semester's minimum can never be below its compulsory units plus the
+required electives (the rule is in the root `CLAUDE.md`).
+- **Courses page**: the minimum box starts at the required figure. Save
+  stays off below it, and a note (`data-testid="block-min-note"`) says what
+  the compulsory courses come to. A minimum stored before the rule shows a
+  warning.
+- **Create Course** (Courses and Dashboard) and the **Option** editor call
+  `checkCurriculumEntry` first. `askToRaiseMinimum`
+  (`core/curriculum-minimum.ts`) then either confirms the raise, which is
+  sent as `raiseMinimumTo` with the row, or explains why the course cannot
+  be added (over 24).
+- **Import**: refused semesters are listed, with an offer to import again
+  with `raiseMinimums=true`. The report lists the minimums it raised.
+
 ## Phones (2026-11-30)
 
 ≤ 999 px (`core/services/viewport.ts`) the shell is an app: top bar (page
@@ -195,3 +220,26 @@ support desk shows the queue or one ticket, full screen.
 - There is **no `lint` script** in this repo; `ng build` is the gate.
 - `ToastService` exposes `success(message)` / `error(message)` only.
 - Shared primitives are flat files: `shared/skeleton.ts`, `shared/confirm-dialog.ts`.
+
+## Security: what may be typed, and encrypted bodies (2026-12-13)
+
+The rules are in the root `CLAUDE.md` ("Security hardening").
+
+- `core/security/input-policy.ts` is a hand-kept copy of the API's (and of
+  the other three apps'): change one, change all five.
+  `installInputGuard()` in `main.ts` applies it to every input, textarea
+  and contenteditable as you type: a 500 limit (1000 in a textarea), a
+  refused character dropped, a one-line hint under the field. The API
+  judges by the key it receives (`fieldKind`), so a letter-length field
+  must reach it under a long key name (`reason`, `note`, `description`,
+  `body`…).
+- `core/security/payload.interceptor.ts` (last in `app.config.ts`) seals
+  every JSON body to the API with `X-Acheva-Payload: v1` and opens sealed
+  answers and errors; `FormData` uploads go as they are. The message
+  stream (`features/support/messaging.service.ts`) sends the header and opens each frame with
+  `openSseFrame`.
+- The key: `ACHEVA_PAYLOAD_KEY` in `.env` (see `.env.example`) and on
+  Vercel, the same value as the API's `PAYLOAD_ENCRYPTION_KEY`.
+  `scripts/payload-key.mjs` writes it into the git-ignored
+  `src/environments/payload-key.ts` before start, build and test; a
+  Vercel/CI build without it fails on purpose.
