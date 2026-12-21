@@ -25,8 +25,8 @@
              [attr.aria-current]="rla.isActive ? 'page' : null">
             <span class="tabs__pill">
               <span class="tabs__icon" [style.--icon]="'url(' + item.inactiveIcon + ')'" aria-hidden="true"></span>
-              @if (item.route === '/support' && messaging.unreadTotal() > 0) {
-                <span class="tabs__badge">{{ messaging.unreadLabel() }}</span>
+              @if (badge(item.route) > 0) {
+                <span class="tabs__badge">{{ badgeLabel(item.route) }}</span>
               }
             </span>
             <span class="tabs__label">{{ item.label }}</span>
@@ -55,17 +55,13 @@
             [routerLink]="item.route"
             routerLinkActive="shell__item--active"
             #rla="routerLinkActive"
-            [attr.aria-label]="
-              item.route === '/support' && messaging.unreadTotal() > 0
-                ? item.label + ', ' + messaging.unreadTotal() + ' waiting on a reply'
-                : null
-            "
+            [attr.aria-label]="badgeAria(item)"
           >
             <img [src]="rla.isActive ? item.activeIcon : item.inactiveIcon" alt="" width="20" height="20" />
             <span class="shell__item-label">{{ item.label }}</span>
-            @if (item.route === '/support' && messaging.unreadTotal() > 0) {
+            @if (badge(item.route) > 0) {
               <span class="shell__badge" aria-hidden="true">
-                {{ messaging.unreadLabel() }}
+                {{ badgeLabel(item.route) }}
               </span>
             }
           </a>

@@ -117,9 +117,15 @@
         }
       </div>
       <p class="acva-caption text-neutral-500 m-0">
-        Students choose each amount: at least 30% of their fee, and the last
-        payment clears it. One payment opens first-semester registration;
-        second semester needs the fee in full.
+        @if (dueDates().length === 1) {
+          Students pay the whole fee in one payment, by the date above. Once it
+          is paid, both semesters open for registration and results.
+        } @else {
+          Students choose each amount: at least 30% of their fee, and payment
+          {{ dueDates().length }} clears it. The first payment opens
+          first-semester registration and results; second semester needs the
+          fee in full.
+        }
         @if (countLocked()) {
           Students have started paying, so the number of payments is fixed —
           the dates can still move.

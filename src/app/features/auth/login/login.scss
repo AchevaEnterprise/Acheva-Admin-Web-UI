@@ -181,3 +181,6 @@
   .login-banner { display: none; }
   .login-form__logo-md { display: flex; }
 }
+
+/* The new-device code step takes the form's place (2026-12-20). */
+.login-form--code { align-items: center; }

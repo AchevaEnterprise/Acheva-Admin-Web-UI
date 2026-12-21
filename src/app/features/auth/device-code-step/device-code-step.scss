@@ -1,0 +1,121 @@
+// The new-device code step (2026-12-20). Brand blue only, nothing above 500.
+:host {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+}
+
+.dcs {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  &__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: center;
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: rgba(119, 187, 255, 0.2);
+  }
+
+  &__muted {
+    color: #6b7280;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  &__label {
+    color: #696765;
+  }
+
+  // 16 px at least, or iOS zooms in on focus.
+  &__code {
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0 1rem;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    color: #111827;
+    font-family: inherit;
+    font-weight: 400;
+    letter-spacing: 0.5em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+
+    &::placeholder {
+      color: #d1d5db;
+    }
+
+    &:focus {
+      outline: none;
+      border-color: #2793ff;
+      box-shadow: 0 0 0 3px rgba(39, 147, 255, 0.2);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: #d8315b;
+    }
+  }
+
+  &__error {
+    color: #d8315b;
+  }
+
+  &__remember {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    cursor: pointer;
+
+    input {
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      margin-top: 0.125rem;
+      accent-color: #2793ff;
+      cursor: pointer;
+    }
+  }
+
+  &__remember-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  &__continue {
+    width: 100%;
+    min-height: 3rem;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+
+    .adm-link-btn {
+      min-height: 2.75rem;
+    }
+  }
+}
+
+// `.adm-btn` sizes to its label; here it fills the column.
+.dcs__continue {
+  justify-content: center;
+}

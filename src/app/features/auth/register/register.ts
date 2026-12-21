@@ -22,6 +22,7 @@ import { achevaEmailValidator, isAchevaEmail } from '../../../core/acheva-email'
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { isDeviceCodeRequired } from '../../../core/security/device-sign-in';
 
 /** The server's `IsStrongPassword` defaults, one line each. */
 const PASSWORD_RULES = [
@@ -145,7 +146,10 @@ export class Register implements OnInit {
             .signIn(value.email, value.password)
             .pipe(finalize(() => this.loading.set(false)))
             .subscribe({
-              next: () => void this.router.navigate(['/dashboard']),
+              // The invite's browser is remembered, so no code is expected;
+              // if one is, the account exists and sign-in asks for it.
+              next: (outcome) =>
+                void this.router.navigate([isDeviceCodeRequired(outcome) ? '/login' : '/dashboard']),
               error: () => void this.router.navigate(['/login']),
             });
         },

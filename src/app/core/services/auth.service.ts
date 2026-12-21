@@ -2,10 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { JwtHelperService } from '@auth0/angular-jwt';
-import { Observable, tap } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { IAPIResponse } from '../models/api-response.model';
 import { IAdminProfile } from '../models/admin.model';
+import {
+  deviceKey,
+  IDeviceCodeRequired,
+  IDeviceCodeResent,
+  isDeviceCodeRequired,
+} from '../security/device-sign-in';
 
 const TOKEN_KEY = 'acheva-admin-token';
 const ACCOUNT_KEY = 'acheva-admin-account';
@@ -39,20 +45,49 @@ export class AuthService {
     }
   }
 
-  signIn(email: string, password: string): Observable<IAPIResponse<ISignInResponse>> {
+  /**
+   * A session — or, on a browser this admin has not remembered (2026-12-20),
+   * the code step: nothing is stored until the emailed code comes back.
+   */
+  signIn(email: string, password: string): Observable<IAdminProfile | IDeviceCodeRequired> {
     return this.http
-      .post<IAPIResponse<ISignInResponse>>(`${environment.BASE_URL}/auth/admins/login`, {
+      .post<IAPIResponse<ISignInResponse | IDeviceCodeRequired>>(`${environment.BASE_URL}/auth/admins/login`, {
         email,
         password,
+        deviceKey: deviceKey(),
       })
-      .pipe(
-        tap((resp) => {
-          const { accessToken, refreshToken: _refresh, ...profile } = resp.data;
-          localStorage.setItem(TOKEN_KEY, accessToken);
-          localStorage.setItem(ACCOUNT_KEY, JSON.stringify(profile));
-          this.account.set(profile);
-        }),
-      );
+      .pipe(map((resp) => (isDeviceCodeRequired(resp.data) ? resp.data : this.adopt(resp.data))));
+  }
+
+  /** The code from the email; the answer is the session the password would have given. */
+  verifyDeviceCode(challengeId: string, code: string, rememberDevice: boolean): Observable<IAdminProfile> {
+    return this.http
+      .post<IAPIResponse<ISignInResponse>>(`${environment.BASE_URL}/auth/device-code/verify`, {
+        challengeId,
+        code,
+        rememberDevice,
+        deviceKey: deviceKey(),
+      })
+      .pipe(map((resp) => this.adopt(resp.data)));
+  }
+
+  /** A new code to the same address, at most once a minute. */
+  resendDeviceCode(challengeId: string): Observable<IDeviceCodeResent> {
+    return this.http
+      .post<IAPIResponse<IDeviceCodeResent>>(`${environment.BASE_URL}/auth/device-code/resend`, {
+        challengeId,
+        deviceKey: deviceKey(),
+      })
+      .pipe(map((resp) => resp.data));
+  }
+
+  /** This app keeps no refresh token: the console signs in again each day. */
+  private adopt(data: ISignInResponse): IAdminProfile {
+    const { accessToken, refreshToken: _refresh, ...profile } = data;
+    localStorage.setItem(TOKEN_KEY, accessToken);
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(profile));
+    this.account.set(profile);
+    return profile;
   }
 
   loadInitialSession(): void {

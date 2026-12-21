@@ -69,7 +69,8 @@ const LINE_BREAKS = new Set(['\n', '\r', '\t']);
 // The invisible pieces that join emoji into one: the zero-width joiner
 // (👩🏽‍💻) and the tag characters of a regional flag.
 const EMOJI_JOINER = /^[‍\u{E0020}-\u{E007F}]$/u;
-const EMAIL_CHAR = /^[A-Za-z0-9@._+-]$/;
+// An address may carry a ! (the user, 2026-12-14: a real address has one).
+const EMAIL_CHAR = /^[A-Za-z0-9@._+!-]$/;
 const TOKEN_SHAPE = /^[A-Za-z0-9._\-=+/]+$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 const PRINTABLE = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
@@ -99,6 +100,12 @@ const TOKEN_KEYS = new Set([
   'completionToken',
   'accessToken',
   'inviteToken',
+  // Signing in to a linked staff account sends the other account's token
+  // (often ~900 characters), and the new-device sign-in sends the browser's
+  // key and the held sign-in's id (2026-12-20).
+  'previousToken',
+  'deviceKey',
+  'challengeId',
 ]);
 const URL_KEYS = new Set(['returnBase']);
 
