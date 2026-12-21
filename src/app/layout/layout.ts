@@ -18,6 +18,7 @@ import {
 import { filter } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
 import { ViewportService } from '../core/services/viewport';
+import { IdentityWaitingService } from '../features/identity-checks/identity-waiting.service';
 import { MessagingService } from '../features/support/messaging.service';
 import { IMoreSheetData, MoreSheet } from './more-sheet';
 import { NotificationBell } from './notification-bell';
@@ -70,6 +71,9 @@ export class Layout {
    */
   readonly messaging = inject(MessagingService);
 
+  /** How many IDs wait on an Acheva admin (2026-12-21): the ID checks badge. */
+  readonly identityWaiting = inject(IdentityWaitingService);
+
   readonly account = this.auth.account;
 
   /**
@@ -85,6 +89,7 @@ export class Layout {
   constructor() {
     this.messaging.start();
     this.destroyRef.onDestroy(() => this.messaging.stop());
+    this.identityWaiting.start(this.destroyRef);
 
     this.readFullBleed();
     this.router.events
@@ -152,6 +157,13 @@ export class Layout {
       inactiveIcon: 'icons/menu/students-inactive.svg',
     },
     {
+      // IDs the photo check could not confirm at sign-up (2026-12-21).
+      label: 'ID checks',
+      route: '/identity-checks',
+      activeIcon: 'icons/menu/id-check-active.svg',
+      inactiveIcon: 'icons/menu/id-check-inactive.svg',
+    },
+    {
       // A university's DVC and head of Exams & Records (2026-11-13).
       label: 'Management',
       route: '/management',
@@ -217,6 +229,7 @@ export class Layout {
 
   readonly title = computed(() => {
     if (this.parent() === '/logs') return 'Ticket';
+    if (this.parent() === '/identity-checks') return 'ID check';
     return this.nav.find((item) => this.path().startsWith(item.route))?.label ?? 'Acheva';
   });
 
@@ -228,10 +241,33 @@ export class Layout {
     if (parent) void this.router.navigateByUrl(parent);
   }
 
+  /** A menu item's count, or 0: Support's unread tickets, the IDs waiting. */
+  badge(route: string): number {
+    if (route === '/support') return this.messaging.unreadTotal();
+    if (route === '/identity-checks') return this.identityWaiting.count();
+    return 0;
+  }
+
+  badgeLabel(route: string): string {
+    if (route === '/support') return this.messaging.unreadLabel();
+    if (route === '/identity-checks') return this.identityWaiting.label();
+    return '';
+  }
+
+  badgeAria(item: INavItem): string | null {
+    const count = this.badge(item.route);
+    if (!count) return null;
+    return item.route === '/support'
+      ? `${item.label}, ${count} waiting on a reply`
+      : `${item.label}, ${count} waiting on you`;
+  }
+
   openMore(): void {
     const data: IMoreSheetData = {
       name: this.fullName(),
-      items: this.nav.filter((item) => !TAB_ROUTES.includes(item.route)),
+      items: this.nav
+        .filter((item) => !TAB_ROUTES.includes(item.route))
+        .map((item) => ({ ...item, badge: this.badge(item.route) })),
     };
     this.sheet.open(MoreSheet, { data, panelClass: 'more-sheet-panel', ariaLabel: 'More' });
   }

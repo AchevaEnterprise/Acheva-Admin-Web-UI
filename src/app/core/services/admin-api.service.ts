@@ -29,6 +29,9 @@ import {
   IDirectoryLecturer,
   IDirectoryStudent,
   IFaculty,
+  IIdentityCheck,
+  IIdentityCheckRow,
+  IdentityCheckStatus,
   ILecturerQuery,
   IOverview,
   IPage,
@@ -96,6 +99,7 @@ export class AdminApiService {
     confirmPassword: string;
     inviteToken: string;
   }): Observable<IAPIResponse<unknown>> {
+    // The browser that redeems the invite is remembered (2026-12-20).
     return this.http.post<IAPIResponse<unknown>>(
       `${this.base}/auth/admins/register`,
       { ...body, deviceKey: deviceKey() },
@@ -614,5 +618,41 @@ export class AdminApiService {
 
   markAllNotificationsRead(): Observable<IAPIResponse<number>> {
     return this.http.patch<IAPIResponse<number>>(`${this.base}/notifications/read-all`, {});
+  }
+
+  // ── ID checks at sign-up (2026-12-21) ─────────────────────────────────────
+
+  identityChecks(status: IdentityCheckStatus): Observable<IAPIResponse<IIdentityCheckRow[]>> {
+    return this.http.get<IAPIResponse<IIdentityCheckRow[]>>(
+      `${this.base}/identity/admin/reviews`,
+      { params: toParams({ status }) },
+    );
+  }
+
+  identityChecksWaiting(): Observable<IAPIResponse<{ count: number }>> {
+    return this.http.get<IAPIResponse<{ count: number }>>(
+      `${this.base}/identity/admin/reviews/waiting`,
+    );
+  }
+
+  identityCheck(id: string): Observable<IAPIResponse<IIdentityCheck>> {
+    return this.http.get<IAPIResponse<IIdentityCheck>>(`${this.base}/identity/admin/reviews/${id}`);
+  }
+
+  /** One photo, streamed by the API: the files are private and leave once decided. */
+  identityCheckImage(id: string, index: number): Observable<Blob> {
+    return this.http.get(`${this.base}/identity/admin/reviews/${id}/attempts/${index}/image`, {
+      responseType: 'blob',
+    });
+  }
+
+  decideIdentityCheck(
+    id: string,
+    body: { decision: 'APPROVE' | 'REJECT'; reason?: string },
+  ): Observable<IAPIResponse<IIdentityCheck>> {
+    return this.http.patch<IAPIResponse<IIdentityCheck>>(
+      `${this.base}/identity/admin/reviews/${id}`,
+      body,
+    );
   }
 }

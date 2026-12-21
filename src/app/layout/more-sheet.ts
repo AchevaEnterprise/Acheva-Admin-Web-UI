@@ -5,7 +5,7 @@ import { AuthService } from '../core/services/auth.service';
 
 export interface IMoreSheetData {
   readonly name: string;
-  readonly items: readonly { label: string; route: string; inactiveIcon: string }[];
+  readonly items: readonly { label: string; route: string; inactiveIcon: string; badge?: number }[];
 }
 
 /**
@@ -32,6 +32,9 @@ export interface IMoreSheetData {
             <button type="button" class="more__item" (click)="go(item.route)">
               <span class="more__icon" [style.--icon]="'url(' + item.inactiveIcon + ')'" aria-hidden="true"></span>
               <span class="more__text">{{ item.label }}</span>
+              @if (item.badge) {
+                <span class="more__badge" [attr.aria-label]="item.badge + ' waiting'">{{ item.badge > 99 ? '99+' : item.badge }}</span>
+              }
               <svg class="more__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             </button>
           </li>
@@ -42,6 +45,11 @@ export interface IMoreSheetData {
   `,
   styles: `
     .more { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .more__badge {
+      min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+      background: #2793ff; color: #fff; font-size: 0.75rem; font-weight: 500;
+      line-height: 20px; text-align: center;
+    }
     .more__handle { display: block; width: 36px; height: 4px; margin: 0 auto 12px; border-radius: 999px; background: #d1d5db; }
     .more__who { display: flex; align-items: center; gap: 12px; padding: 4px 0 12px; border-bottom: 1px solid #f3f4f6; }
     .more__who p { margin: 0; }

@@ -252,3 +252,28 @@ is the hand-kept copy; the login page swaps its form for
 browser. The console has no refresh route, so `AuthService.adopt()` keeps
 the access token and drops the refresh token. The Devices card is on
 `/settings`. Covered by `npm run test:device-code-ui` in `Acheva-WEB-UI`.
+
+## ID checks (2026-12-21)
+
+The IDs the photo check could not confirm at sign-up (the rules are in the
+root `CLAUDE.md`, "An ID check at sign-up"). `features/identity-checks/`:
+
+- `/identity-checks`: tabs **Waiting** (with the count) / **Confirmed** /
+  **Rejected**, kept in the address (`?status=`). A row is the person, the
+  university, the photos sent and why it is here ("Asked for a person to
+  check" or after three photos).
+- `/identity-checks/:id`: the record (name, number, university, email),
+  each photo with what the check found (the kind of document, the names,
+  the reasons) and the photo itself, read through the API as a blob
+  (`identityCheckImage`; object URLs revoked on leaving). **Confirm it's
+  them** asks first; **Reject** needs a reason of 5+ characters, which the
+  person reads (`RejectIdentityDialog`). A decided check shows its outcome;
+  its photos are gone by then. A 409 (another admin decided first)
+  reloads the check.
+- **The badge**: `IdentityWaitingService` polls
+  `GET /identity/admin/reviews/waiting` every minute and after a decision;
+  the sidebar, the phone's More sheet (`badge` on its items) and the
+  Waiting tab show it. The bell opens a notice with `meta.type ===
+  'identity'` at its check.
+- Covered by `npm run test:identity-ui` in `Acheva-WEB-UI`.
+

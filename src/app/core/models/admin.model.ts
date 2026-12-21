@@ -532,7 +532,45 @@ export interface IAdminNotification {
   readonly message: string;
   readonly status: 'UNREAD' | 'READ';
   readonly createdAt: string;
-  readonly meta?: { readonly type?: string } | null;
+  readonly meta?: { readonly type?: string; readonly checkId?: string } | null;
+}
+
+// ── ID checks at sign-up (2026-12-21) ──────────────────────────────────────
+
+export type IdentityCheckStatus = 'OPEN' | 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED';
+
+/** One person's round of photos, as the queue lists it. */
+export interface IIdentityCheckRow {
+  readonly id: string;
+  readonly status: IdentityCheckStatus;
+  readonly kind: 'STUDENT' | 'ALUMNUS';
+  readonly fullName: string;
+  readonly registrationNumber: string | null;
+  readonly email: string | null;
+  readonly school: { readonly id: string; readonly name: string | null } | null;
+  readonly attemptCount: number;
+  readonly lastReasons: readonly string[];
+  readonly reviewRequestedAt: string | null;
+  readonly reviewAskedFor: boolean | null;
+  readonly method: 'AUTOMATIC' | 'ADMIN' | null;
+  readonly decidedAt: string | null;
+  readonly decisionReason: string | null;
+}
+
+/** One photo the person sent. The text read from it is never kept. */
+export interface IIdentityAttempt {
+  readonly index: number;
+  readonly at: string;
+  readonly passed: boolean;
+  readonly documentKind: string | null;
+  readonly documentLabel: string | null;
+  readonly matchedNames: readonly string[];
+  readonly reasons: readonly string[];
+  readonly hasImage: boolean;
+}
+
+export interface IIdentityCheck extends IIdentityCheckRow {
+  readonly attempts: readonly IIdentityAttempt[];
 }
 
 // ── The management portal (DVC, Exams & Records — 2026-11-13) ──────────────

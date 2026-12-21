@@ -97,6 +97,19 @@ export const routes: Routes = [
           import('./features/logs/ticket-detail').then((m) => m.TicketDetail),
       },
       {
+        // ID checks at sign-up that the photo check could not confirm (2026-12-21).
+        path: 'identity-checks',
+        loadComponent: () =>
+          import('./features/identity-checks/identity-checks').then((m) => m.IdentityChecks),
+      },
+      {
+        path: 'identity-checks/:id',
+        loadComponent: () =>
+          import('./features/identity-checks/identity-check-detail').then(
+            (m) => m.IdentityCheckDetail,
+          ),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings').then((m) => m.Settings),

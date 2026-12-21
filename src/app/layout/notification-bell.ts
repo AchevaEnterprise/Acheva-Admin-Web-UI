@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { interval, startWith, switchMap } from 'rxjs';
 
 import { IAdminNotification } from '../core/models/admin.model';
@@ -55,7 +56,7 @@ const POLL_MS = 60_000;
           }
         </header>
         @if (items().length === 0) {
-          <p class="panel__empty">Nothing yet. You will be told here when a Head changes their dues.</p>
+          <p class="panel__empty">Nothing yet. You will be told here when a Head changes their dues, or an ID needs checking.</p>
         } @else {
           <ul class="panel__list">
             @for (item of items(); track item._id) {
@@ -178,6 +179,7 @@ const POLL_MS = 60_000;
 export class NotificationBell {
   private readonly api = inject(AdminApiService);
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly router = inject(Router);
 
   readonly items = signal<IAdminNotification[]>([]);
   readonly open = signal(false);
@@ -201,6 +203,11 @@ export class NotificationBell {
   }
 
   read(item: IAdminNotification): void {
+    // An ID to check opens that check (2026-12-21).
+    if (item.meta?.type === 'identity' && item.meta.checkId) {
+      this.open.set(false);
+      void this.router.navigate(['/identity-checks', item.meta.checkId]);
+    }
     if (item.status === 'READ') return;
     this.items.update((items) =>
       items.map((each) => (each._id === item._id ? { ...each, status: 'READ' } : each)),
