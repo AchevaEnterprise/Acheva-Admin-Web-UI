@@ -1,0 +1,67 @@
+<section class="dcs" aria-labelledby="dcs-title">
+  <header class="dcs__head">
+    <span class="dcs__icon" aria-hidden="true">
+      <img src="icons/general/email-icon.svg" alt="" width="24" height="24" />
+    </span>
+    <h2 id="dcs-title" class="acva-heading-5 fw-500">Check your email</h2>
+    <p class="acva-para-1 dcs__muted">
+      This browser ({{ held().device }}) is new to your account. To be sure
+      it's you, we sent a 6-digit code to {{ held().sentTo }}.
+    </p>
+  </header>
+
+  <div class="dcs__field">
+    <label class="acva-para-2 dcs__label" for="dcs-code">Code from the email</label>
+    <input
+      #codeInput
+      id="dcs-code"
+      class="dcs__code acva-heading-5"
+      type="text"
+      name="deviceCode"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      placeholder="000000"
+      [attr.aria-invalid]="error() ? 'true' : null"
+      [attr.aria-describedby]="error() ? 'dcs-error' : 'dcs-hint'"
+      (input)="onCodeInput($event)"
+      (keydown.enter)="submit()"
+    />
+    @if (error()) {
+      <p id="dcs-error" class="acva-para-1 dcs__error" role="alert">{{ error() }}</p>
+    } @else {
+      <p id="dcs-hint" class="acva-caption dcs__muted">
+        The code works for 10 minutes. Didn't get it? Check your spam folder.
+      </p>
+    }
+  </div>
+
+  <label class="dcs__remember">
+    <input type="checkbox" [checked]="remember()" (change)="onRememberChange($event)" />
+    <span class="dcs__remember-text">
+      <span class="acva-para-1">Remember this device</span>
+      <span class="acva-caption dcs__muted">
+        Untick on a shared or public computer: it will ask for a code every time.
+      </span>
+    </span>
+  </label>
+
+  <button
+    type="button"
+    class="adm-btn dcs__continue"
+    [disabled]="!ready() || busy()"
+    (click)="submit()"
+  >
+    {{ busy() ? 'Checking…' : 'Continue' }}
+  </button>
+
+  <div class="dcs__actions">
+    @if (waitSeconds() > 0) {
+      <span class="acva-para-1 dcs__muted" aria-live="polite">
+        New code in {{ waitSeconds() }} s
+      </span>
+    } @else {
+      <button type="button" class="adm-link-btn" (click)="resend.emit()">Send a new code</button>
+    }
+    <button type="button" class="adm-link-btn" (click)="back.emit()">Back to sign in</button>
+  </div>
+</section>

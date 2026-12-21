@@ -100,6 +100,12 @@ const TOKEN_KEYS = new Set([
   'completionToken',
   'accessToken',
   'inviteToken',
+  // Signing in to a linked staff account sends the other account's token
+  // (often ~900 characters), and the new-device sign-in sends the browser's
+  // key and the held sign-in's id (2026-12-20).
+  'previousToken',
+  'deviceKey',
+  'challengeId',
 ]);
 const URL_KEYS = new Set(['returnBase']);
 

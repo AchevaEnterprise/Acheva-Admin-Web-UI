@@ -20,6 +20,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
+import { DevicesCard } from './devices-card';
 
 /**
  * Academic-session control: the school's ACTIVE session/semester + the
@@ -30,7 +31,7 @@ import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
   selector: 'app-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule, DevicesCard],
   templateUrl: './settings.html',
 })
 export class Settings implements OnInit {

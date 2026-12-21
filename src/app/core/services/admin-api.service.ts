@@ -44,6 +44,7 @@ import {
   ITicketSummary,
   TicketStatus,
 } from '../models/admin.model';
+import { deviceKey } from '../security/device-sign-in';
 
 /** Query params from a filter object, leaving out anything unset. */
 function toParams(query: object): HttpParams {
@@ -97,7 +98,7 @@ export class AdminApiService {
   }): Observable<IAPIResponse<unknown>> {
     return this.http.post<IAPIResponse<unknown>>(
       `${this.base}/auth/admins/register`,
-      body,
+      { ...body, deviceKey: deviceKey() },
     );
   }
 
