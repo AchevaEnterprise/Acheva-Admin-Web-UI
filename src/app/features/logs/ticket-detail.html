@@ -1,4 +1,4 @@
-<p class="m-0 mb-3 acva-para-1">
+<p class="adm-back m-0 mb-3 acva-para-1">
   <a routerLink="/logs" class="text-neutral-500">← All tickets</a>
 </p>
 
@@ -9,7 +9,7 @@
     <app-skeleton width="100%" height="6rem" class="mt-4" />
   </section>
 } @else if (ticket(); as t) {
-  <div class="adm-page-head">
+  <div class="adm-page-head adm-page-head--record">
     <div>
       <p class="acva-para-1 text-neutral-500 m-0">{{ t.reference }}</p>
       <h2 class="acva-heading-5 fw-500 m-0">{{ t.title }}</h2>

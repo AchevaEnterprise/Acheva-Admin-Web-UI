@@ -5,7 +5,7 @@ import { PAYLOAD_KEY } from '../../../environments/payload-key';
  * why it exists, is acheva-nestjs/src/common/security/payload-crypto.ts:
  * AES-256-GCM with a fresh 12-byte IV per message, key = SHA-256 of
  * ACHEVA_PAYLOAD_KEY, envelope `{ iv, encryptedData }` in base64.
- * HAND-KEPT COPY in the staff, student, management and admin apps.
+ * HAND-KEPT COPY in the staff, student, management, admin and partner apps.
  */
 export const PAYLOAD_HEADER = 'X-Acheva-Payload';
 export const PAYLOAD_VERSION = 'v1';

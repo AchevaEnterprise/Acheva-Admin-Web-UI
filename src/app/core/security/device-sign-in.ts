@@ -11,8 +11,9 @@ import { HttpErrorResponse } from '@angular/common/http';
  * would mean nothing otherwise — so never `localStorage.clear()` without
  * `clearStorageKeepingDevice()`.
  *
- * Hand-kept copy in all four apps (staff `@core/security`, student,
- * management and admin `core/security`): change one, change all four.
+ * Hand-kept copy in all five apps (staff `@core/security`, student,
+ * management, admin and partner `core/security`): change one, change all
+ * five.
  */
 
 const STORAGE_KEY = 'acheva-device-key';

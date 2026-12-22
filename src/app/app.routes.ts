@@ -110,6 +110,16 @@ export const routes: Routes = [
           ),
       },
       {
+        // White-label partners: resellers of Acheva (2026-12-21).
+        path: 'partners',
+        loadComponent: () => import('./features/partners/partners').then((m) => m.Partners),
+      },
+      {
+        path: 'partners/:id',
+        loadComponent: () =>
+          import('./features/partners/partner-detail').then((m) => m.PartnerDetail),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings').then((m) => m.Settings),
