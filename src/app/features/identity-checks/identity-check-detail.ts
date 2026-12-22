@@ -89,7 +89,7 @@ export class RejectIdentityDialog {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, Skeleton],
   template: `
-    <p class="m-0 mb-3 acva-para-1">
+    <p class="adm-back m-0 mb-3 acva-para-1">
       <a routerLink="/identity-checks" class="text-neutral-500">← All ID checks</a>
     </p>
 
@@ -100,7 +100,7 @@ export class RejectIdentityDialog {
         <app-skeleton width="100%" height="12rem" class="mt-4" />
       </section>
     } @else if (check(); as c) {
-      <div class="adm-page-head">
+      <div class="adm-page-head adm-page-head--record">
         <div>
           <p class="acva-para-1 text-neutral-500 m-0">{{ kind(c.kind) }} · ID check</p>
           <h2 class="acva-heading-5 fw-500 m-0" data-testid="identity-detail-name">{{ c.fullName }}</h2>

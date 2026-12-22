@@ -171,6 +171,13 @@ export class Layout {
       inactiveIcon: 'icons/menu/result-chart-inactive.svg',
     },
     {
+      // White-label partners: resellers of Acheva (2026-12-21).
+      label: 'Partners',
+      route: '/partners',
+      activeIcon: 'icons/menu/partners-active.svg',
+      inactiveIcon: 'icons/menu/partners-inactive.svg',
+    },
+    {
       label: 'Admins',
       route: '/admins',
       activeIcon: 'icons/menu/dues-management-active.svg',
@@ -230,6 +237,7 @@ export class Layout {
   readonly title = computed(() => {
     if (this.parent() === '/logs') return 'Ticket';
     if (this.parent() === '/identity-checks') return 'ID check';
+    if (this.parent() === '/partners') return 'Partner';
     return this.nav.find((item) => this.path().startsWith(item.route))?.label ?? 'Acheva';
   });
 

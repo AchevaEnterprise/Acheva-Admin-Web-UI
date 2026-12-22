@@ -1,6 +1,7 @@
 /**
  * HAND-KEPT COPY of acheva-nestjs/src/common/security/input-policy.ts —
- * change one, change all five (the API, staff, student, management, admin).
+ * change one, change all six (the API, staff, student, management, admin,
+ * partner).
  * The API enforces it on every request; this copy stops the characters as
  * they are typed (see input-guard.ts).
  */
@@ -14,8 +15,8 @@
  *
  * Pure and dependency-free: the API checks every request with it, and each
  * portal keeps a HAND-KEPT COPY (`input-policy.ts` in the staff, student,
- * management and admin apps) that stops the characters as they are typed.
- * Change one, change all five.
+ * management, admin and partner apps) that stops the characters as they are
+ * typed. Change one, change all six.
  *
  * Text takes every visible character except these ten:
  *   < >          build markup (a script tag, an injected link)

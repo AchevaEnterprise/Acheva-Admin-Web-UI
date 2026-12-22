@@ -215,6 +215,21 @@ cell, `adm-row-actions` groups a row's buttons. `appPhoneFilters`
 (`shared/phone-filters.ts`) folds a filter bar behind a Filters button. The
 support desk shows the queue or one ticket, full screen.
 
+Three rules added 2026-12-21, found by the Partners harness, apply to every
+page:
+
+- **A card's first line is the title and its aside only** (a
+  `tbody tr::after` line break in `styles.scss`). Labelled cells used to
+  share that line and squeezed the title to a quarter of the card on
+  Schools, Department, Partners and others.
+- **A page about one record keeps its heading on a phone**:
+  `adm-page-head adm-page-head--record` (a partner, an ID check, a ticket).
+  The top bar names only the kind of page ("Partner"); without the class
+  the global rule hid the one line saying which.
+- **"← All …" links are `adm-back`**, hidden on a phone, where the top
+  bar's back arrow does the job (the link was a tap target under 32 px).
+  `.adm-check` is 44 px square on a phone.
+
 ## Notes
 
 - There is **no `lint` script** in this repo; `ng build` is the gate.
@@ -226,7 +241,8 @@ support desk shows the queue or one ticket, full screen.
 The rules are in the root `CLAUDE.md` ("Security hardening").
 
 - `core/security/input-policy.ts` is a hand-kept copy of the API's (and of
-  the other three apps'): change one, change all five.
+  the other four apps', the partner console's included): change one,
+  change all six.
   `installInputGuard()` in `main.ts` applies it to every input, textarea
   and contenteditable as you type: a 500 limit (1000 in a textarea), a
   refused character dropped, a one-line hint under the field. The API
@@ -277,3 +293,59 @@ root `CLAUDE.md`, "An ID check at sign-up"). `features/identity-checks/`:
   'identity'` at its check.
 - Covered by `npm run test:identity-ui` in `Acheva-WEB-UI`.
 
+## Partners (white-label, 2026-12-21)
+
+Resellers who sell Acheva to universities under their own brand (the rules
+are in the root `CLAUDE.md`, "White-label partners"; the API is
+`/partners/admin…`). `features/partners/`, menu item **Partners**:
+
+- `/partners`: every partner, with its standing, universities and team;
+  search and a standing filter. **New partner** (`partner-create-dialog`)
+  takes the business name, the brand name, the slug, the serial prefix,
+  the team's email domains, the first owner's email and Acheva's note. The
+  partner starts **Setting up**. The owner is emailed an invite good for
+  7 days; the link is never shown here, because opening it from their
+  inbox is how they prove the address is theirs.
+- `/partners/:id` (`partner-detail`, a two-column page; on a phone the
+  standing card comes first). The side column has the standing card (**Set
+  live**, **Suspend**, **Lift the suspension**), the details
+  (`partner-dialogs`) and the brand. **Suspend** (`SuspendPartnerDialog`,
+  2026-12-22: "so that the uni won't run on auto pilot") asks for a reason
+  the team reads when the console refuses them, and a decision for every
+  university the partner holds: **Move to Acheva** or **Export and
+  close**. Nothing is chosen for the admin, and the API refuses a
+  suspension that leaves one out. The main column has:
+  - **Universities** (`partner-universities`): give one of Acheva's, move
+    one back (confirmed by name), or **Export and close** one
+    (`CloseUniversityDialog`: a reason kept on the Activity page, and the
+    university's name typed to confirm). Closing signs everyone there out
+    at once.
+  - **Closed universities** (`partner-exports`): each university closed
+    when it left this partner, and the ZIP of its data. The page asks
+    again every 3 s while an export is prepared (15 minutes at most;
+    Reload shows where it stands). **Download ZIP** reads it through the
+    API, and every download is on the partner's Activity page. A failed
+    export can be prepared again, and **Reopen…** opens the university,
+    served by Acheva.
+  - **What it may offer** (`partner-features`): Acheva's ceiling, "May
+    offer" and "Required". Ticking or unticking a feature follows what it
+    needs, and a line says so. A note says the apps follow it (enforced
+    since 2026-12-22).
+  - **Team** (`partner-team`): invite, withdraw, switch off or on, make or
+    remove an owner. Acheva may switch off even the last owner (a stolen
+    account) and invite a new one.
+  - **Addresses** (`partner-domains`): two per app at most, each ticked
+    once Acheva has checked its DNS (unticked, it serves nothing). Acheva's
+    own addresses and pasted links are refused as you type.
+  - **Activity** (`partner-activity`): the partner's trail, newest first,
+    with tabs Everything / By the partner / By Acheva. The partner reads
+    the same list on its console, so every line names the partner in the
+    third person ("Acheva gave Brightpath …"), never "you". A list change
+    shows what was **Added** and **Removed** (`listDiff`), features by
+    name, and a standing in words.
+- `partner-rules.ts` holds hand-kept copies of the API's slug, prefix,
+  hostname and feature rules, so a form can say what is wrong before
+  sending. The API checks again.
+- **Acheva's own partner** reads "Always live", with no standing buttons.
+- Covered by `npm run test:partners-admin-ui` in `Acheva-WEB-UI` (199
+  checks, desktop and phone). Screenshots go to `screenshots/partners-admin/`.
