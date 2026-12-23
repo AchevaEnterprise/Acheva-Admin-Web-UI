@@ -215,6 +215,11 @@ export class NotificationBell {
       this.open.set(false);
       void this.router.navigate(['/partners', item.meta.partnerId, 'billing']);
     }
+    // An invoice (a partner says it paid, one fell overdue) opens it (2026-12-23).
+    if (item.meta?.type === 'partner-invoice' && OBJECT_ID.test(item.meta.invoiceId ?? '')) {
+      this.open.set(false);
+      void this.router.navigate(['/invoices', item.meta.invoiceId]);
+    }
     if (item.status === 'READ') return;
     this.items.update((items) =>
       items.map((each) => (each._id === item._id ? { ...each, status: 'READ' } : each)),

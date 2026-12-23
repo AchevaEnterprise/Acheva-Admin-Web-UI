@@ -1,0 +1,332 @@
+<p class="adm-back m-0 acva-para-1">
+  <a routerLink="/invoices" class="text-neutral-500">← All invoices</a>
+</p>
+
+@if (notFound()) {
+  <section class="adm-card">
+    <div class="adm-empty" data-testid="invoice-missing">
+      <p class="m-0">No such invoice. It may have been mistyped, or the link is old.</p>
+      <a routerLink="/invoices" class="adm-link-btn mt-2">All invoices</a>
+    </div>
+  </section>
+} @else if (failed(); as problem) {
+  <section class="adm-card">
+    <div class="adm-empty">
+      <p class="m-0">{{ problem }}</p>
+      <button type="button" class="adm-link-btn mt-2" (click)="load()">Retry</button>
+    </div>
+  </section>
+} @else if (invoice(); as inv) {
+  <div class="adm-page-head adm-page-head--record id__head">
+    <div>
+      <p class="acva-para-1 text-neutral-500 m-0">
+        Invoice ·
+        <a [routerLink]="['/partners', inv.partner.id, 'billing']" class="id__partner" data-testid="invoice-partner-link">{{ inv.partner.name }}</a>
+      </p>
+      <h2 class="acva-heading-5 fw-500 m-0" data-testid="invoice-number">{{ inv.number }}</h2>
+      <p class="acva-para-1 text-neutral-500 m-0">{{ inv.monthLabel }} · issued {{ day(inv.issuedOn) }} · due {{ day(inv.dueOn) }}</p>
+    </div>
+    <div class="id__head-actions">
+      <span [class]="'adm-chip adm-chip--' + chip(inv)" data-testid="invoice-status">{{ statusText(inv) }}</span>
+      <button type="button" class="adm-btn adm-btn--outline" [disabled]="downloading() !== null" (click)="download('pdf')" data-testid="invoice-pdf">
+        {{ downloading() === 'pdf' ? 'Preparing…' : 'Download PDF' }}
+      </button>
+      <button type="button" class="adm-btn adm-btn--outline" [disabled]="downloading() !== null" (click)="download('csv')" data-testid="invoice-csv">
+        {{ downloading() === 'csv' ? 'Preparing…' : 'Students (CSV)' }}
+      </button>
+    </div>
+  </div>
+
+  @if (inv.voided; as voided) {
+    <p class="id__banner" role="note" data-testid="invoice-voided">
+      Voided on {{ when(voided.at) }}{{ voided.reason ? ': ' + voided.reason : '.' }} Nothing on it is owed, and the students it billed
+      go on {{ inv.partner.name }}'s next invoice.
+    </p>
+  } @else if (inv.overdue) {
+    <p class="id__banner id__banner--due" role="note" data-testid="invoice-overdue">
+      Overdue: it was due on {{ day(inv.dueOn) }}, and {{ naira(inv.balanceKobo) }} is still to pay. Reminders go to
+      {{ inv.partner.name }}'s owners every seven days in working hours, four at most.
+    </p>
+  }
+
+  @for (notice of openNotices(); track notice.id) {
+    <section class="adm-card id__notice" aria-label="Message to answer" data-testid="invoice-open-notice">
+      <p class="m-0">
+        {{ notice.sentBy ?? 'Their team' }} at {{ inv.partner.name }} says they paid <span class="id__strong">{{ naira(notice.amountKobo) }}</span>
+        on {{ day(notice.paidOn) }}, reference <span class="id__mono">{{ notice.reference }}</span>. Sent {{ when(notice.sentAt) }}.
+      </p>
+      @if (notice.note) {
+        <p class="id__quote m-0">{{ notice.note }}</p>
+      }
+      <p class="id__hint m-0">Check Acheva's account for the transfer, then confirm it or say why not.</p>
+      <div class="id__row-actions">
+        <button type="button" class="adm-btn" (click)="confirmNotice(notice)" data-testid="invoice-notice-confirm">Confirm…</button>
+        <button type="button" class="adm-btn adm-btn--outline" (click)="declineNotice(notice)" data-testid="invoice-notice-decline">Decline…</button>
+      </div>
+    </section>
+  }
+
+  <div class="id__grid">
+    <div class="id__main">
+      <section class="adm-card" aria-labelledby="id-lines" data-testid="invoice-lines">
+        <h3 id="id-lines" class="adm-section-title">What it bills</h3>
+        <div class="id__wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>University</th>
+                <th>Session</th>
+                <th class="id__num">Students</th>
+                <th class="id__num">Acheva's charge</th>
+                <th class="id__num">Paid by students</th>
+                <th class="id__num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of charges(); track line.school.id + line.session) {
+                <tr>
+                  <td>{{ line.school.name }}</td>
+                  <td data-label="Session">{{ line.session }}</td>
+                  <td data-label="Students" class="id__num">{{ line.students }}</td>
+                  <td data-label="Acheva's charge" class="id__num">{{ naira(line.achevaChargeKobo) }}</td>
+                  <td data-label="Paid by students" class="id__num">{{ naira(line.paidByStudentsKobo) }}</td>
+                  <td data-label="Amount" class="id__num">{{ naira(line.amountKobo) }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="id__none">No new students were counted this month.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (adjustments().length) {
+          <h4 class="id__sub">Students billed earlier who have paid since</h4>
+          <div class="id__wrap">
+            <table class="adm-table">
+              <thead>
+                <tr>
+                  <th>University</th>
+                  <th>Session</th>
+                  <th class="id__num">Students</th>
+                  <th class="id__num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of adjustments(); track line.school.id + line.session) {
+                  <tr>
+                    <td>{{ line.school.name }}</td>
+                    <td data-label="Session">{{ line.session }}</td>
+                    <td data-label="Students" class="id__num">{{ line.students }}</td>
+                    <td data-label="Amount" class="id__num">{{ signed(line.amountKobo) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <dl class="id__totals" data-testid="invoice-totals">
+          <dt>Charges</dt>
+          <dd>{{ naira(inv.chargesKobo) }}</dd>
+          @if (inv.adjustmentsKobo !== 0) {
+            <dt>Students who paid since</dt>
+            <dd>{{ signed(inv.adjustmentsKobo) }}</dd>
+          }
+          @if (inv.creditBroughtForwardKobo > 0) {
+            <dt>Credit from their last invoice</dt>
+            <dd>{{ signed(-inv.creditBroughtForwardKobo) }}</dd>
+          }
+          @if (inv.vatKobo > 0) {
+            <dt>Subtotal</dt>
+            <dd>{{ naira(inv.subtotalKobo > 0 ? inv.subtotalKobo : 0) }}</dd>
+            <dt>VAT ({{ percent(inv.vatBasisPoints) }})</dt>
+            <dd>{{ naira(inv.vatKobo) }}</dd>
+          }
+          <dt class="id__strong">Total</dt>
+          <dd class="id__strong">{{ naira(inv.totalKobo) }}</dd>
+          @if (inv.paidKobo > 0) {
+            <dt>Paid</dt>
+            <dd>{{ signed(-inv.paidKobo) }}</dd>
+          }
+          @if (inv.status !== 'VOID') {
+            <dt class="id__strong">To pay</dt>
+            <dd class="id__strong" data-testid="invoice-balance">{{ naira(inv.balanceKobo) }}</dd>
+          }
+          @if (inv.creditCarriedForwardKobo > 0) {
+            <dt>Credit carried to their next invoice</dt>
+            <dd>{{ naira(inv.creditCarriedForwardKobo) }}</dd>
+          }
+        </dl>
+        <p class="id__hint">{{ noteOnCharges }}</p>
+        @if (inv.footerNote) {
+          <p class="id__hint">{{ inv.footerNote }}</p>
+        }
+      </section>
+
+      <section class="adm-card" aria-labelledby="id-payments" data-testid="invoice-payments">
+        <div class="id__card-head">
+          <h3 id="id-payments" class="adm-section-title">Payments</h3>
+          @if (payable()) {
+            <button type="button" class="adm-link-btn" (click)="recordPayment()" data-testid="invoice-record-payment-inline">Record a payment…</button>
+          }
+        </div>
+        @if (inv.payments.length) {
+          <ul class="id__list">
+            @for (payment of inv.payments; track payment.id) {
+              <li class="id__item" [class.id__item--off]="payment.cancelled" [attr.data-testid]="'invoice-payment-' + $index">
+                <div class="id__item-head">
+                  <span class="id__item-what">{{ naira(payment.amountKobo) }} · {{ payment.methodLabel }}</span>
+                  @if (payment.cancelled) {
+                    <span class="adm-chip adm-chip--muted">Cancelled</span>
+                  } @else if (payment.fromNotice) {
+                    <span class="adm-chip adm-chip--tint">From their message</span>
+                  }
+                </div>
+                <span class="id__hint">
+                  Received {{ day(payment.receivedOn) }}{{ payment.reference ? ' · reference ' + payment.reference : '' }} · recorded
+                  {{ when(payment.recordedAt) }}
+                </span>
+                @if (payment.note) {
+                  <span class="id__item-note">{{ payment.note }}</span>
+                }
+                @if (payment.cancelled; as cancelled) {
+                  <span class="id__hint">Cancelled {{ when(cancelled.at) }}{{ cancelled.reason ? ': ' + cancelled.reason : '' }}</span>
+                } @else if (inv.status !== 'VOID') {
+                  <div class="id__row-actions">
+                    <button type="button" class="adm-link-btn" (click)="cancelPayment(payment)" [attr.data-testid]="'invoice-payment-cancel-' + $index">
+                      Cancel payment…
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="id__empty">No payment recorded yet.</p>
+        }
+      </section>
+
+      @if (inv.notices.length) {
+        <section class="adm-card" aria-labelledby="id-notices" data-testid="invoice-notices">
+          <h3 id="id-notices" class="adm-section-title">{{ inv.partner.name }}'s messages</h3>
+          <ul class="id__list">
+            @for (notice of inv.notices; track notice.id) {
+              <li class="id__item">
+                <div class="id__item-head">
+                  <span class="id__item-what">{{ naira(notice.amountKobo) }} paid on {{ day(notice.paidOn) }}</span>
+                  <span
+                    class="adm-chip"
+                    [class.adm-chip--brand]="notice.status === 'OPEN'"
+                    [class.adm-chip--tint]="notice.status === 'CONFIRMED'"
+                    [class.adm-chip--muted]="notice.status === 'DECLINED'"
+                  >
+                    {{ noticeLabel[notice.status] }}
+                  </span>
+                </div>
+                <span class="id__hint">
+                  Reference {{ notice.reference }} · sent {{ when(notice.sentAt) }}{{ notice.sentBy ? ' by ' + notice.sentBy : '' }}
+                  @if (notice.decidedAt) {
+                    · answered {{ when(notice.decidedAt) }}
+                  }
+                </span>
+                @if (notice.note) {
+                  <span class="id__item-note">{{ notice.note }}</span>
+                }
+                @if (notice.status === 'DECLINED' && notice.declineReason) {
+                  <span class="id__item-note">Declined: {{ notice.declineReason }}</span>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section class="adm-card" aria-labelledby="id-trail" data-testid="invoice-trail">
+        <h3 id="id-trail" class="adm-section-title">What has happened</h3>
+        <ol class="id__list">
+          @for (event of inv.trail; track $index) {
+            <li class="id__item">
+              <span class="id__item-note">{{ event.summary }}</span>
+              <span class="id__hint">{{ when(event.at) }} · {{ event.actor }}</span>
+            </li>
+          }
+        </ol>
+      </section>
+    </div>
+
+    <div class="id__side">
+      <section class="adm-card" aria-labelledby="id-collect" data-testid="invoice-collect">
+        <h3 id="id-collect" class="adm-section-title">{{ inv.status === 'VOID' ? 'Void' : 'To collect' }}</h3>
+        <p class="id__balance">{{ inv.status === 'VOID' ? '—' : naira(inv.balanceKobo) }}</p>
+        <dl class="adm-dl">
+          <dt>Total</dt>
+          <dd>{{ naira(inv.totalKobo) }}</dd>
+          <dt>Paid</dt>
+          <dd>{{ naira(inv.paidKobo) }}{{ inv.paidOn ? ', in full on ' + day(inv.paidOn) : '' }}</dd>
+          <dt>Due on</dt>
+          <dd>{{ day(inv.dueOn) }}</dd>
+          <dt>Students</dt>
+          <dd>{{ inv.students }} billed for the first time</dd>
+        </dl>
+        <div class="id__side-actions">
+          @if (payable()) {
+            <button type="button" class="adm-btn" (click)="recordPayment()" data-testid="invoice-record-payment">Record a payment…</button>
+            @if (inv.overdue) {
+              <button type="button" class="adm-btn adm-btn--outline" [disabled]="reminding()" (click)="remind()" data-testid="invoice-remind">
+                {{ reminding() ? 'Sending…' : 'Send a reminder' }}
+              </button>
+            }
+          }
+          @if (inv.status !== 'VOID') {
+            <button type="button" class="adm-btn adm-btn--danger" (click)="voidInvoice()" data-testid="invoice-void-open">Void invoice…</button>
+            @if (livePayments() > 0) {
+              <span class="id__hint">To void it, cancel its {{ livePayments() === 1 ? 'payment' : 'payments' }} first.</span>
+            }
+          }
+        </div>
+      </section>
+
+      <section class="adm-card id__parties" aria-label="From and to">
+        <div>
+          <h3 class="adm-section-title">From</h3>
+          <p class="id__party-name">{{ inv.issuer.legalName }}</p>
+          @for (line of partyLines(inv.issuer); track $index) {
+            <p class="id__party-line">{{ line }}</p>
+          }
+        </div>
+        <div>
+          <h3 class="adm-section-title">Made out to</h3>
+          <p class="id__party-name" data-testid="invoice-bill-to">{{ inv.billTo.legalName }}</p>
+          @for (line of partyLines(inv.billTo); track $index) {
+            <p class="id__party-line">{{ line }}</p>
+          }
+          <p class="id__hint">
+            Emailed to {{ inv.partner.name }}'s owners{{ inv.sentTo.length ? ' and ' + inv.sentTo.join(', ') : '' }}.
+          </p>
+        </div>
+        <div>
+          <h3 class="adm-section-title">Paid into</h3>
+          @if (inv.payTo; as payTo) {
+            <p class="id__party-line">{{ payTo.bankName }}</p>
+            <p class="id__party-line id__mono">{{ payTo.accountNumber }}</p>
+            <p class="id__party-line">{{ payTo.accountName }}</p>
+            <p class="id__hint">With {{ inv.number }} as the reference.</p>
+          } @else {
+            <p class="id__hint">No account was set when it was issued, so the invoice does not say where to pay.</p>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+} @else {
+  <div class="id__grid" aria-busy="true">
+    <div class="id__main">
+      <section class="adm-card"><app-skeleton height="2rem" width="40%" /><app-skeleton height="10rem" class="mt-3" /></section>
+    </div>
+    <div class="id__side">
+      <section class="adm-card"><app-skeleton height="6rem" /></section>
+    </div>
+  </div>
+}

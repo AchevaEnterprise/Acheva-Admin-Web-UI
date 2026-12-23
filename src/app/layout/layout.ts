@@ -19,6 +19,7 @@ import { filter } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
 import { ViewportService } from '../core/services/viewport';
 import { IdentityWaitingService } from '../features/identity-checks/identity-waiting.service';
+import { InvoicesWaitingService } from '../features/invoices/invoices-waiting.service';
 import { MessagingService } from '../features/support/messaging.service';
 import { IMoreSheetData, MoreSheet } from './more-sheet';
 import { NotificationBell } from './notification-bell';
@@ -74,6 +75,9 @@ export class Layout {
   /** How many IDs wait on an Acheva admin (2026-12-21): the ID checks badge. */
   readonly identityWaiting = inject(IdentityWaitingService);
 
+  /** Partners' "we paid" messages and overdue invoices (white-label §8): the Invoices badge. */
+  readonly invoicesWaiting = inject(InvoicesWaitingService);
+
   readonly account = this.auth.account;
 
   /**
@@ -90,6 +94,7 @@ export class Layout {
     this.messaging.start();
     this.destroyRef.onDestroy(() => this.messaging.stop());
     this.identityWaiting.start(this.destroyRef);
+    this.invoicesWaiting.start(this.destroyRef);
 
     this.readFullBleed();
     this.router.events
@@ -178,6 +183,13 @@ export class Layout {
       inactiveIcon: 'icons/menu/partners-inactive.svg',
     },
     {
+      // Acheva's monthly invoices to partners (white-label §8, 2026-12-23).
+      label: 'Invoices',
+      route: '/invoices',
+      activeIcon: 'icons/menu/invoices-active.svg',
+      inactiveIcon: 'icons/menu/invoices-inactive.svg',
+    },
+    {
       label: 'Admins',
       route: '/admins',
       activeIcon: 'icons/menu/dues-management-active.svg',
@@ -244,6 +256,7 @@ export class Layout {
     if (this.parent() === '/logs') return 'Ticket';
     if (this.parent() === '/identity-checks') return 'ID check';
     if (this.parent() === '/partners') return 'Partner';
+    if (this.parent() === '/invoices') return 'Invoice';
     return this.nav.find((item) => this.path().startsWith(item.route))?.label ?? 'Acheva';
   });
 
@@ -259,29 +272,34 @@ export class Layout {
   badge(route: string): number {
     if (route === '/support') return this.messaging.unreadTotal();
     if (route === '/identity-checks') return this.identityWaiting.count();
+    if (route === '/invoices') return this.invoicesWaiting.count();
     return 0;
   }
 
   badgeLabel(route: string): string {
     if (route === '/support') return this.messaging.unreadLabel();
     if (route === '/identity-checks') return this.identityWaiting.label();
+    if (route === '/invoices') return this.invoicesWaiting.label();
     return '';
   }
 
   badgeAria(item: INavItem): string | null {
     const count = this.badge(item.route);
     if (!count) return null;
-    return item.route === '/support'
-      ? `${item.label}, ${count} waiting on a reply`
-      : `${item.label}, ${count} waiting on you`;
+    if (item.route === '/support') return `${item.label}, ${count} waiting on a reply`;
+    if (item.route === '/invoices') return `${item.label}, ${this.invoicesWaiting.aria()}`;
+    return `${item.label}, ${count} waiting on you`;
   }
 
   openMore(): void {
     const data: IMoreSheetData = {
       name: this.fullName(),
-      items: this.nav
-        .filter((item) => !TAB_ROUTES.includes(item.route))
-        .map((item) => ({ ...item, badge: this.badge(item.route) })),
+      // Live: the badges' counts are signals, read again as they move.
+      items: computed(() =>
+        this.nav
+          .filter((item) => !TAB_ROUTES.includes(item.route))
+          .map((item) => ({ ...item, badge: this.badge(item.route) })),
+      ),
     };
     this.sheet.open(MoreSheet, { data, panelClass: 'more-sheet-panel', ariaLabel: 'More' });
   }

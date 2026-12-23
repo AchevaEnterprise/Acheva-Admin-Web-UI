@@ -127,6 +127,16 @@ export const routes: Routes = [
           import('./features/partners/billing/partner-billing').then((m) => m.PartnerBilling),
       },
       {
+        // Acheva's monthly invoices to partners (white-label §8, 2026-12-23).
+        path: 'invoices',
+        loadComponent: () => import('./features/invoices/invoices').then((m) => m.Invoices),
+      },
+      {
+        path: 'invoices/:id',
+        loadComponent: () =>
+          import('./features/invoices/invoice-detail').then((m) => m.InvoiceDetail),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings').then((m) => m.Settings),

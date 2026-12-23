@@ -532,7 +532,13 @@ export interface IAdminNotification {
   readonly message: string;
   readonly status: 'UNREAD' | 'READ';
   readonly createdAt: string;
-  readonly meta?: { readonly type?: string; readonly checkId?: string; readonly partnerId?: string } | null;
+  readonly meta?: {
+    readonly type?: string;
+    readonly checkId?: string;
+    readonly partnerId?: string;
+    /** `type: 'partner-invoice'`: the invoice it is about (2026-12-23). */
+    readonly invoiceId?: string;
+  } | null;
 }
 
 // ── ID checks at sign-up (2026-12-21) ──────────────────────────────────────

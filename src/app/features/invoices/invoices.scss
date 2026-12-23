@@ -1,0 +1,60 @@
+:host { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+.adm-page-head { margin-bottom: 0; }
+.iv__intro { max-width: 720px; }
+.iv__actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.iv__setup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  border-color: #bcdcff;
+  background: rgb(119 187 255 / 10%);
+  color: #1f2937;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+
+  a { color: #2793ff; }
+}
+
+.iv__inline-btn { margin-left: 6px; padding: 2px 10px; }
+
+.iv__tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.iv__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  min-width: 0;
+}
+.iv__tile--due { border-color: #77bbff; background: rgb(119 187 255 / 10%); }
+.iv__figure { font-size: 1.125rem; font-weight: 500; color: #1f2937; overflow-wrap: anywhere; }
+.iv__tile--due .iv__figure { color: #2793ff; }
+.iv__hint { color: #6b7280; font-size: 0.75rem; line-height: 1.45; }
+
+.iv__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 16px; }
+.iv__field { margin: 0; min-width: 220px; flex: 0 1 280px; }
+.iv__notices { margin-bottom: 6px; }
+.iv__clear { margin-bottom: 6px; }
+
+.iv__wrap { overflow-x: auto; transition: opacity 0.15s; }
+.iv__wrap--busy { opacity: 0.6; }
+.iv__number { color: #2793ff; font-weight: 500; text-decoration: none; }
+.iv__number:hover { text-decoration: underline; }
+.iv__due { color: #2793ff; }
+
+.iv__settings-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.iv__settings-head .adm-section-title { margin: 0; }
+
+@media (width <= 999px) {
+  .iv__actions { width: 100%; }
+  .iv__actions .adm-btn { flex: 1 1 auto; }
+  .iv__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .iv__field { flex: 1 1 100%; }
+  // A thumb, not a cursor: the number is what opens the invoice.
+  .iv__number { display: inline-flex; align-items: center; min-height: 44px; }
+}

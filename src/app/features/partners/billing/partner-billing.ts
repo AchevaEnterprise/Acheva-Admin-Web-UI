@@ -14,6 +14,7 @@ import { PartnerBillingApiService } from './billing-api.service';
 import { ChargeSide, IBillingOverview, IChargeHistoryRow, IChargePeriodView, ICounts, IPaystackStatus } from './billing.model';
 import { BillingChargeCard } from './charge-card';
 import { BillingCountsPanel } from './counts-panel';
+import { BillingInvoicesPanel } from './invoices-panel';
 import { BillingPaymentsPanel } from './payments-panel';
 import { BillingPaystackPanel } from './paystack-panel';
 import { BillingPeriodDialog, IPeriodDialogData, PeriodDialogResult, PeriodMode } from './period-dialog';
@@ -37,7 +38,7 @@ const ACTION_WORD: Readonly<Record<IChargeHistoryRow['action'], string>> = {
   selector: 'app-partner-billing',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Skeleton, BillingChargeCard, BillingPaystackPanel, BillingCountsPanel, BillingPaymentsPanel],
+  imports: [RouterLink, Skeleton, BillingChargeCard, BillingPaystackPanel, BillingCountsPanel, BillingPaymentsPanel, BillingInvoicesPanel],
   template: `
     <p class="adm-back m-0 mb-3 acva-para-1">
       @if (partnerId(); as id) {
@@ -149,6 +150,8 @@ const ACTION_WORD: Readonly<Record<IChargeHistoryRow['action'], string>> = {
           [universities]="universities()"
           [sessions]="data.counts.sessions"
         />
+
+        <app-billing-invoices-panel [partnerId]="p.id" [brand]="brand()" />
 
         <section class="adm-card" aria-labelledby="pb-history" data-testid="billing-history">
           <h3 id="pb-history" class="adm-section-title">Changes to the charges</h3>

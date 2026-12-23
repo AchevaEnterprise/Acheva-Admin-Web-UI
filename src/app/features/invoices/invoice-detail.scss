@@ -1,0 +1,95 @@
+:host { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.id__head { margin-bottom: 0; }
+.id__head > div:first-child { display: flex; flex-direction: column; gap: 4px; }
+.id__partner { color: #2793ff; text-decoration: none; }
+.id__partner:hover { text-decoration: underline; }
+.id__head-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+.id__banner {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.id__banner--due { border-color: #77bbff; background: rgb(119 187 255 / 12%); color: #1f2937; }
+
+.id__notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-color: #77bbff;
+  background: rgb(119 187 255 / 8%);
+  font-size: 0.875rem;
+  color: #1f2937;
+  line-height: 1.5;
+}
+.id__quote { padding-left: 12px; border-left: 3px solid #77bbff; color: #374151; overflow-wrap: anywhere; }
+
+.id__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 20px; align-items: start; }
+.id__main, .id__side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.id__card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.id__card-head .adm-section-title { margin: 0; }
+
+.id__wrap { overflow-x: auto; }
+.id__num { text-align: right; white-space: nowrap; }
+.id__none { color: #6b7280; text-align: center; }
+.id__sub { margin: 20px 0 8px; font-size: 0.8125rem; font-weight: 500; color: #374151; }
+
+.id__totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 24px;
+  max-width: 420px;
+  margin: 20px 0 12px auto;
+  font-size: 0.875rem;
+
+  dt { color: #6b7280; }
+  dd { margin: 0; color: #1f2937; text-align: right; white-space: nowrap; }
+  .id__strong { color: #1f2937; font-weight: 500; }
+}
+
+.id__strong { font-weight: 500; }
+.id__mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.id__hint { display: block; margin: 0; color: #6b7280; font-size: 0.75rem; line-height: 1.45; }
+.id__hint + .id__hint { margin-top: 6px; }
+.id__empty { margin: 0; padding: 16px 0 4px; color: #9ca3af; font-size: 0.875rem; }
+
+.id__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.id__item { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid #f3f4f6; }
+.id__item:last-child { border-bottom: none; }
+.id__item--off .id__item-what { color: #9ca3af; text-decoration: line-through; }
+.id__item-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.id__item-what { font-size: 0.875rem; font-weight: 500; color: #1f2937; }
+.id__item-note { font-size: 0.8125rem; color: #374151; overflow-wrap: anywhere; line-height: 1.5; }
+.id__row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+.id__balance { margin: 0 0 12px; font-size: 1.5rem; font-weight: 500; color: #2793ff; overflow-wrap: anywhere; }
+.id__side-actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 16px; }
+.id__side-actions .adm-btn { justify-content: center; }
+
+.id__parties { display: flex; flex-direction: column; gap: 16px; }
+.id__parties .adm-section-title { margin: 0 0 6px; }
+.id__party-name { margin: 0 0 2px; font-size: 0.875rem; font-weight: 500; color: #1f2937; overflow-wrap: anywhere; }
+.id__party-line { margin: 0; font-size: 0.8125rem; color: #374151; line-height: 1.5; overflow-wrap: anywhere; }
+.id__parties .id__hint { margin-top: 6px; }
+
+@media (width <= 1199px) {
+  .id__grid { grid-template-columns: minmax(0, 1fr); }
+  // What to collect, and the buttons, come before the lines on a narrow screen.
+  .id__side { order: -1; }
+}
+
+@media (width <= 999px) {
+  .id__head-actions { width: 100%; }
+  .id__head-actions .adm-btn { flex: 1 1 auto; }
+  .id__totals { max-width: none; margin-left: 0; }
+  .id__num { text-align: left; }
+  // The partner's name opens its Billing page: a thumb's target.
+  .id__partner { display: inline-flex; align-items: center; min-height: 44px; }
+}
