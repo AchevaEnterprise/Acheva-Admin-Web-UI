@@ -120,6 +120,13 @@ export const routes: Routes = [
           import('./features/partners/partner-detail').then((m) => m.PartnerDetail),
       },
       {
+        // A partner's billing: the charges per student, their Paystack,
+        // the counts and the payments (white-label §8, 2026-12-22).
+        path: 'partners/:id/billing',
+        loadComponent: () =>
+          import('./features/partners/billing/partner-billing').then((m) => m.PartnerBilling),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings').then((m) => m.Settings),

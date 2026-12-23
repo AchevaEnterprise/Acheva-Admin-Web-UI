@@ -228,13 +228,19 @@ export class Layout {
     }),
   );
 
-  /** A page below a list — a ticket — gets a back arrow to it. */
+  /**
+   * A page below a list (a ticket) gets a back arrow to it, and a partner's
+   * billing a back arrow to the partner.
+   */
   readonly parent = computed(() => {
+    const billing = /^(\/partners\/[^/]+)\/billing$/.exec(this.path());
+    if (billing) return billing[1];
     const match = /^(\/[^/]+)\/[^/]+$/.exec(this.path());
     return match ? match[1] : null;
   });
 
   readonly title = computed(() => {
+    if (/^\/partners\/[^/]+\/billing$/.test(this.path())) return 'Billing';
     if (this.parent() === '/logs') return 'Ticket';
     if (this.parent() === '/identity-checks') return 'ID check';
     if (this.parent() === '/partners') return 'Partner';

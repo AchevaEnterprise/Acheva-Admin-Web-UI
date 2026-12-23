@@ -10,6 +10,7 @@ import { WIDE_DIALOG } from '../../core/dialog';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Skeleton } from '../../shared/skeleton';
+import { PartnerBillingSummary } from './billing/billing-summary';
 import { PartnerActivity } from './partner-activity';
 import { EditPartnerDialog, ISuspendResult, SuspendPartnerDialog } from './partner-dialogs';
 import { PartnerDomains } from './partner-domains';
@@ -34,7 +35,17 @@ const ASSET_PATH = /^\/branding\/assets\/[a-z0-9-]+\/[a-z-]+(\?v=\d+)?$/;
   selector: 'app-partner-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Skeleton, PartnerUniversities, PartnerFeatures, PartnerTeam, PartnerDomains, PartnerExports, PartnerActivity],
+  imports: [
+    RouterLink,
+    Skeleton,
+    PartnerUniversities,
+    PartnerFeatures,
+    PartnerTeam,
+    PartnerDomains,
+    PartnerExports,
+    PartnerActivity,
+    PartnerBillingSummary,
+  ],
   template: `
     <p class="adm-back m-0 mb-3 acva-para-1">
       <a routerLink="/partners" class="text-neutral-500">← All partners</a>
@@ -154,6 +165,10 @@ const ASSET_PATH = /^\/branding\/assets\/[a-z0-9-]+\/[a-z-]+(\?v=\d+)?$/;
               </div>
             }
           </section>
+
+          @if (!p.isDefault) {
+            <app-partner-billing-summary [partnerId]="p.id" [version]="version()" />
+          }
 
           <section class="adm-card" data-testid="partner-details-card">
             <h3 class="adm-section-title">Details</h3>

@@ -349,3 +349,50 @@ are in the root `CLAUDE.md`, "White-label partners"; the API is
 - **Acheva's own partner** reads "Always live", with no standing buttons.
 - Covered by `npm run test:partners-admin-ui` in `Acheva-WEB-UI` (199
   checks, desktop and phone). Screenshots go to `screenshots/partners-admin/`.
+
+## Partner billing (white-label §8, 2026-12-22/23)
+
+Acheva's side of the charge per student (the rules are in the root
+`CLAUDE.md`, "White-label partners" → Payments; the API in
+`acheva-nestjs/CLAUDE.md`, "Partner billing"). `features/partners/billing/`:
+
+- **`/partners`** (`app-partner-settlement-card`): **Acheva's settlement
+  account**, the bank account Acheva's share of every partner's charge
+  settles to. The bank names the holder as the number is typed, as on the
+  school-fees payout dialog (`SettlementAccountDialog`); on save the API
+  asks again and sets Acheva's share up afresh on every connected
+  partner's Paystack, and a toast says how many. **Count now** counts
+  every live partner's students at once, instead of at the next sweep.
+- **`/partners/:id`**: the side column's billing summary
+  (`app-partner-billing-summary`, four lines and a link). It loads on its
+  own, so a slow answer never holds the partner's page back.
+- **`/partners/:id/billing`** (`partner-billing.ts`):
+  - **Acheva's charge**, which Acheva sets, and **the partner's**, which
+    Acheva may step in on (`app-billing-charge-card` and
+    `app-billing-period-dialog`: a date range, the amount, a reason, each
+    draft checked by the API as you go);
+  - **Paystack** (`app-billing-paystack-panel`): the key's hint and mode,
+    Acheva's subaccount on it, the guard's last check, **Set up Acheva's
+    share again** (repair), **Stop payments…** with a reason the
+    partner's owners read (`StopCheckoutsDialog`), and **Resume
+    payments**, which the API refuses while the split is still wrong. Only the partner's owners
+    connect the key;
+  - **Students counted** (`app-billing-counts-panel`): per university and
+    session, paid and unpaid, what is owed to Acheva, the names, and
+    **Count now** (a partner that is not live is not counted);
+  - **Payments** (`app-billing-payments-panel`): the service charges paid
+    into the partner's Paystack, with Paystack's reference, both shares,
+    a date range and the other filters, and Download CSV. Dues and school
+    fees still go through Acheva's Paystack, so they are not here.
+- **The bell**: a notice with `meta.type === 'partner-billing'` (the
+  partner connected Paystack or changed its charge, payments stopped)
+  opens that partner's Billing page.
+- **Hand-kept copies with the partner console** (`acheva-partner-WEB-UI`):
+  `billing.model.ts` (this copy adds Acheva's settlement account at the
+  end), the charge card, the period dialog, `core/day-first-date.ts`
+  (pickers read and written DD/MM/YYYY whatever the locale) and
+  `public/styles/components/_datepicker.scss`. Change one, change both.
+- **Phones**: a panel's buttons stack, and its tables (`adm-table`) are
+  cards.
+- Covered by `npm run test:partner-billing-admin-ui` in `Acheva-WEB-UI`
+  (168 checks, desktop and phone).

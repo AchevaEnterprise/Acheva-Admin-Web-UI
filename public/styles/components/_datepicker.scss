@@ -1,0 +1,64 @@
+@use '@angular/material' as mat;
+
+// A hand-kept copy of the partner console's partial.
+//
+// The calendar in brand blue on white. Left to the theme it takes the M3
+// palette's generated dark shade of the primary for the chosen days and a
+// tinted surface for the panel; both read as navy (the user's rule: brand
+// colours only, no navy).
+:root {
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-background-color: #fff,
+      calendar-container-text-color: #1f2937,
+      calendar-container-elevation-shadow: 0 8px 24px rgb(0 0 0 / 12%),
+      calendar-container-touch-elevation-shadow: 0 8px 24px rgb(0 0 0 / 12%),
+      calendar-date-text-color: #1f2937,
+      calendar-date-disabled-state-text-color: #b4b3b2,
+      calendar-date-selected-state-background-color: #2793ff,
+      calendar-date-selected-state-text-color: #fff,
+      calendar-date-selected-disabled-state-background-color: rgb(39 147 255 / 40%),
+      calendar-date-today-outline-color: #2793ff,
+      calendar-date-today-selected-state-outline-color: #fff,
+      calendar-date-today-disabled-state-outline-color: rgb(39 147 255 / 40%),
+      calendar-date-in-range-state-background-color: rgb(119 187 255 / 25%),
+      calendar-date-in-comparison-range-state-background-color: rgb(119 187 255 / 15%),
+      calendar-date-in-overlap-range-state-background-color: rgb(119 187 255 / 35%),
+      calendar-date-in-overlap-range-selected-state-background-color: #2793ff,
+      calendar-date-hover-state-background-color: rgb(119 187 255 / 20%),
+      calendar-date-focus-state-background-color: rgb(119 187 255 / 30%),
+      calendar-date-preview-state-outline-color: #77bbff,
+      calendar-body-label-text-color: #6b7280,
+      calendar-header-text-color: #6b7280,
+      calendar-header-divider-color: #e5e7eb,
+      calendar-period-button-text-color: #1f2937,
+      calendar-period-button-icon-color: #6b7280,
+      calendar-navigation-button-icon-color: #6b7280,
+      toggle-icon-color: #6b7280,
+      toggle-active-state-icon-color: #2793ff,
+      range-input-separator-color: #6b7280,
+    )
+  );
+}
+
+// The calendar button in a date field (a partner's charge periods and
+// payment dates). The theme's density (-3) leaves it at 25–28 px: too
+// small for a thumb. Every tap target on a phone is 44 px; on a desktop 40 px, which
+// still fits the field.
+.mat-datepicker-toggle .mat-mdc-icon-button.mat-mdc-button-base {
+  --mdc-icon-button-state-layer-size: 40px;
+  --mat-icon-button-state-layer-size: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+}
+
+@media (width <= 999px) {
+  .mat-datepicker-toggle .mat-mdc-icon-button.mat-mdc-button-base {
+    --mdc-icon-button-state-layer-size: 44px;
+    --mat-icon-button-state-layer-size: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+  }
+}
