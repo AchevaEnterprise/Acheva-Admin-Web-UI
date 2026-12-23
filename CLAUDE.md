@@ -396,3 +396,64 @@ Acheva's side of the charge per student (the rules are in the root
   cards.
 - Covered by `npm run test:partner-billing-admin-ui` in `Acheva-WEB-UI`
   (168 checks, desktop and phone).
+
+## Invoices (white-label §8, monthly, 2026-12-23)
+
+Acheva's monthly invoices to partners (the rules are in the root
+`CLAUDE.md`, "White-label partners" → Invoices; the API in
+`acheva-nestjs/CLAUDE.md`, "Partner invoices"). `features/invoices/`,
+menu item **Invoices**:
+
+- **`/invoices`** (`invoices.ts`), the desk:
+  - tiles: what is outstanding, what is overdue, and the partners'
+    messages to answer, each with **Show**;
+  - tabs by status, a partner filter and "Only those with a message to
+    answer", all kept in the address (`?status=`, `?partner=`,
+    `?notices=open`, `?page=`), so the Billing page links to it filtered;
+  - **Acheva's details** (`InvoiceSettingsDialog`): the name, address, RC
+    number, TIN, accounts email and phone, days to pay (1–90), VAT (0–25%)
+    and a footer line, each checked as typed. Until they are saved, the
+    desk says invoices carry only "Acheva", 14 days and no VAT;
+  - **Issue now** (`IssueNowDialog`): a month that has ended (the last
+    12), for the partner the desk is filtered to or every partner. The
+    answer lists what was issued and what was not, and why.
+- **`/invoices/:id`** (`invoice-detail.ts`): who it is from and who it is
+  made out to, the lines, the totals and the balance, the payments, the
+  messages and the trail, and the PDF and CSV (read through the API). The
+  side column says what to collect and holds the actions
+  (`invoice-dialogs.ts`):
+  - **Record a payment** (`RecordPaymentDialog`): the method (bank
+    transfer, tax withheld with the credit note's number, waived with a
+    note, other), the amount (`appMoneyInput`), the day (never after
+    today) and the reference;
+  - **Cancel** a payment, with a reason (`InvoiceReasonDialog`);
+  - **Confirm** a partner's "we paid" (`ConfirmNoticeDialog`), or
+    **Decline** it with a reason the owners read;
+  - **Send a reminder** on an overdue invoice (not within 20 hours of
+    the last);
+  - **Void**: only the partner's latest invoice, with no payment standing
+    on it ("To void it, cancel its payment first."), with a reason.
+- **The Billing page's panel** (`features/partners/billing/invoices-panel.ts`):
+  the partner's invoices and totals, **Issue now** for that partner, a
+  link to the desk filtered to it, and **who its invoices are made out
+  to**, which Acheva may change (`BillToDialog`; the partner's owners are
+  told).
+- **The badge** (`InvoicesWaitingService`: `GET
+  /partner-billing/admin/invoices/waiting` every minute, and after each
+  action) counts messages to answer plus overdue invoices. It shows on the
+  side bar (its `aria-label` reads "Invoices, 1 message to answer, 1
+  overdue") and in the phone's More sheet.
+  - **The More sheet reads its badges live** (`IMoreSheetData.items` is a
+    signal, since 2026-12-23). It used to take a snapshot when it opened,
+    so a count that landed a moment later never showed (the ID checks'
+    badge had the same fault).
+- **The bell**: a notice with `meta.type === 'partner-invoice'` opens the
+  invoice.
+- **Hand-kept copies with the partner console**:
+  `core/models/invoice.model.ts` (this copy adds Acheva's side at the end)
+  and `core/invoice-format.ts`. The `BillToDialog` here is a relative of
+  the console's. Change one, change both.
+- **Phones**: the tables are cards; an invoice's number, and the partner's
+  name on an invoice's page, are 44 px targets.
+- Covered by `npm run test:partner-invoices-ui` in `Acheva-WEB-UI` (229
+  checks with the partner console, desktop and phone).

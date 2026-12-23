@@ -1,0 +1,208 @@
+<div class="adm-page-head">
+  <div>
+    <h2 class="acva-heading-5 fw-500 m-0">Invoices</h2>
+    <p class="acva-para-1 text-neutral-500 m-0 iv__intro">
+      Acheva's monthly invoices to partners: its charge for every student counted at their universities, less what
+      reached Acheva from the students who paid. Each is issued as the month ends and emailed to the partner's owners.
+    </p>
+  </div>
+  <div class="iv__actions">
+    <button type="button" class="adm-btn adm-btn--outline" [disabled]="!settings()" (click)="openSettings()" data-testid="invoice-settings-open">
+      Acheva on its invoices
+    </button>
+    <button type="button" class="adm-btn" (click)="issueNow()" data-testid="invoice-issue-open">Issue now…</button>
+  </div>
+</div>
+
+@if (settings(); as s) {
+  @if (!s.payTo || !s.configured) {
+    <section class="adm-card iv__setup" role="note" data-testid="invoice-setup">
+      @if (!s.payTo) {
+        <p class="m-0">
+          Acheva's settlement account is not set, so invoices cannot say where to pay. Set it on the
+          <a routerLink="/partners">Partners</a> page.
+        </p>
+      }
+      @if (!s.configured) {
+        <p class="m-0">
+          Invoices carry only the name "{{ s.settings.legalName }}", {{ s.settings.dueDays }} days to pay and no VAT until
+          you set how Acheva appears on them.
+          <button type="button" class="adm-link-btn iv__inline-btn" (click)="openSettings()">Set it now</button>
+        </p>
+      }
+    </section>
+  }
+}
+
+<div class="iv__tiles" data-testid="invoice-summary">
+  @if (summary(); as sum) {
+    <div class="iv__tile">
+      <span class="iv__figure" data-testid="invoice-summary-outstanding">{{ naira(sum.outstandingKobo) }}</span>
+      <span class="iv__hint">to collect on {{ sum.open }} {{ sum.open === 1 ? 'invoice' : 'invoices' }}</span>
+    </div>
+    <div class="iv__tile" [class.iv__tile--due]="sum.overdue > 0">
+      <span class="iv__figure" data-testid="invoice-summary-overdue">{{ naira(sum.overdueKobo) }}</span>
+      <span class="iv__hint">overdue on {{ sum.overdue }} {{ sum.overdue === 1 ? 'invoice' : 'invoices' }}</span>
+    </div>
+    <div class="iv__tile">
+      <span class="iv__figure" data-testid="invoice-summary-notices">{{ sum.openNotices }}</span>
+      <span class="iv__hint">
+        {{ sum.openNotices === 1 ? 'message' : 'messages' }} from partners to answer
+        @if (sum.openNotices && !noticesOpen()) {
+          <button type="button" class="adm-link-btn iv__inline-btn" (click)="showNotices()">Show</button>
+        }
+      </span>
+    </div>
+    <div class="iv__tile">
+      <span class="iv__figure">{{ sum.nextDueOn ? day(sum.nextDueOn) : '—' }}</span>
+      <span class="iv__hint">the next day an invoice falls due</span>
+    </div>
+    @if (sum.creditKobo > 0) {
+      <div class="iv__tile">
+        <span class="iv__figure">{{ naira(sum.creditKobo) }}</span>
+        <span class="iv__hint">credit carried to partners' next invoices</span>
+      </div>
+    }
+  } @else {
+    @for (n of [1, 2, 3, 4]; track n) {
+      <div class="iv__tile"><app-skeleton height="1.5rem" width="60%" /><app-skeleton height="0.875rem" width="80%" /></div>
+    }
+  }
+</div>
+
+<section class="adm-card" data-testid="invoice-desk">
+  <div class="adm-tabs" role="tablist" aria-label="Invoices by status">
+    @for (tab of tabs; track tab.status) {
+      <button
+        type="button"
+        role="tab"
+        class="adm-tab"
+        [class.adm-tab--on]="status() === tab.status"
+        [attr.aria-selected]="status() === tab.status"
+        [attr.data-testid]="'invoice-tab-' + tab.status"
+        (click)="choose(tab.status)"
+      >
+        {{ tab.label }}
+        @if (tab.status === 'open' && summary()?.open) {
+          <span class="adm-tab__count">{{ summary()!.open }}</span>
+        }
+        @if (tab.status === 'overdue' && summary()?.overdue) {
+          <span class="adm-tab__count">{{ summary()!.overdue }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <div class="iv__filters">
+    <div class="adm-field iv__field">
+      <span class="adm-field__label" id="iv-partner-label">Partner</span>
+      <mat-form-field appearance="outline" class="adm-mat" subscriptSizing="dynamic">
+        <mat-select [formControl]="partnerControl" aria-labelledby="iv-partner-label" data-testid="invoice-filter-partner">
+          <mat-option value="">Every partner</mat-option>
+          @for (p of partners(); track p.id) {
+            <mat-option [value]="p.id">{{ p.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <label class="adm-check iv__notices">
+      <input type="checkbox" [checked]="noticesOpen()" (change)="toggleNotices($any($event.target).checked)" data-testid="invoice-filter-notices" />
+      Only with a message to answer
+    </label>
+    @if (filtered()) {
+      <button type="button" class="adm-link-btn iv__clear" (click)="clear()">Clear</button>
+    }
+  </div>
+
+  @if (failed(); as problem) {
+    <div class="adm-empty">
+      <p class="m-0">{{ problem }}</p>
+      <button type="button" class="adm-link-btn mt-2" (click)="load()">Retry</button>
+    </div>
+  } @else if (loading() && !page()) {
+    <app-skeleton-table [cols]="6" [rows]="4" />
+  } @else if (page(); as data) {
+    @if (data.items.length) {
+      <div class="iv__wrap" [class.iv__wrap--busy]="loading()">
+        <table class="adm-table adm-table--rows" data-testid="invoice-table">
+          <thead>
+            <tr>
+              <th>Invoice</th>
+              <th>Partner</th>
+              <th>Issued</th>
+              <th>Due</th>
+              <th>Total</th>
+              <th>To pay</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of data.items; track row.id) {
+              <tr tabindex="0" [attr.data-testid]="'invoice-row-' + row.number" (click)="open(row)" (keydown.enter)="open(row)">
+                <td>
+                  <a class="iv__number" [routerLink]="['/invoices', row.id]" (click)="$event.stopPropagation()">{{ row.number }}</a>
+                  <span class="adm-cell-sub">{{ row.monthLabel }} · {{ row.students }} {{ row.students === 1 ? 'student' : 'students' }}</span>
+                </td>
+                <td data-label="Partner">{{ row.partner.name }}</td>
+                <td data-label="Issued">{{ day(row.issuedOn) }}</td>
+                <td data-label="Due" [class.iv__due]="row.overdue">{{ day(row.dueOn) }}</td>
+                <td data-label="Total">{{ naira(row.totalKobo) }}</td>
+                <td data-label="To pay">{{ row.status === 'VOID' ? '—' : naira(row.balanceKobo) }}</td>
+                <td class="adm-aside">
+                  <span class="adm-chip-row">
+                    <span [class]="'adm-chip adm-chip--' + chip(row)">{{ statusText(row) }}</span>
+                    @if (row.openNotice) {
+                      <span class="adm-chip adm-chip--brand" data-testid="invoice-row-notice">Message to answer</span>
+                    }
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [page]="data.page" [limit]="data.limit" [total]="data.total" (pageChange)="goTo($event)" />
+    } @else {
+      <p class="adm-empty" data-testid="invoice-empty">{{ emptyLine() }}</p>
+    }
+  }
+</section>
+
+@if (settings(); as s) {
+  <section class="adm-card iv__settings" aria-labelledby="iv-settings-title" data-testid="invoice-settings-card">
+    <div class="iv__settings-head">
+      <h3 id="iv-settings-title" class="adm-section-title">Acheva on its invoices</h3>
+      <button type="button" class="adm-link-btn" (click)="openSettings()">Change</button>
+    </div>
+    <dl class="adm-dl">
+      <dt>Name</dt>
+      <dd>{{ s.settings.legalName }}</dd>
+      <dt>Address</dt>
+      <dd>{{ s.settings.addressLines.length ? s.settings.addressLines.join(', ') : 'Not set' }}</dd>
+      <dt>RC number · TIN</dt>
+      <dd>{{ s.settings.rcNumber || 'No RC number' }} · {{ s.settings.tin || 'No TIN' }}</dd>
+      <dt>Accounts email · phone</dt>
+      <dd>{{ s.settings.email || 'No email' }} · {{ s.settings.phone || 'No phone' }}</dd>
+      <dt>Days to pay</dt>
+      <dd data-testid="invoice-settings-due-days">{{ s.settings.dueDays }}</dd>
+      <dt>VAT</dt>
+      <dd data-testid="invoice-settings-vat-text">{{ s.settings.vatBasisPoints ? percent(s.settings.vatBasisPoints) : 'None' }}</dd>
+      <dt>Paid into</dt>
+      <dd>
+        @if (s.payTo; as payTo) {
+          {{ payTo.bankName }} · {{ payTo.accountNumber }} · {{ payTo.accountName }}
+        } @else {
+          Not set: Acheva's settlement account, on the Partners page
+        }
+      </dd>
+      @if (s.settings.footerNote) {
+        <dt>Foot of each invoice</dt>
+        <dd>{{ s.settings.footerNote }}</dd>
+      }
+      @if (s.settings.updatedAt) {
+        <dt>Last changed</dt>
+        <dd>{{ when(s.settings.updatedAt) }}</dd>
+      }
+    </dl>
+  </section>
+}

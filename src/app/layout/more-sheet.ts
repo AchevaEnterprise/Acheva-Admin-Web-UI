@@ -1,11 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Signal, inject } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { Router } from '@angular/router';
 import { AuthService } from '../core/services/auth.service';
 
+export interface IMoreSheetItem {
+  readonly label: string;
+  readonly route: string;
+  readonly inactiveIcon: string;
+  readonly badge?: number;
+}
+
 export interface IMoreSheetData {
   readonly name: string;
-  readonly items: readonly { label: string; route: string; inactiveIcon: string; badge?: number }[];
+  /**
+   * A signal, so a count that arrives while the sheet is open shows at
+   * once: a snapshot taken on opening missed one landing a moment later.
+   */
+  readonly items: Signal<readonly IMoreSheetItem[]>;
 }
 
 /**
@@ -27,7 +38,7 @@ export interface IMoreSheetData {
         </div>
       </header>
       <ul class="more__list">
-        @for (item of data.items; track item.route) {
+        @for (item of data.items(); track item.route) {
           <li>
             <button type="button" class="more__item" (click)="go(item.route)">
               <span class="more__icon" [style.--icon]="'url(' + item.inactiveIcon + ')'" aria-hidden="true"></span>
