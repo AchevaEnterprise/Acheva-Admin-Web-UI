@@ -1229,6 +1229,14 @@ body {
     font-size: 16px;
   }
 
+  // Material's fields follow, so a select reads like the box beside it. A
+  // range of days sizes its first box from a hidden copy of the text, and at
+  // 14 px that copy clipped "From" to "Fro" (found on the partner console).
+  .mat-mdc-form-field {
+    --mat-form-field-container-text-size: 16px;
+    --mat-select-trigger-text-size: 16px;
+  }
+
   .adm-table:not(.sf-table) {
     display: block;
 

@@ -17,6 +17,7 @@ import { AdminApiService } from '../core/services/admin-api.service';
 
 /** How often the bell looks for new notices. */
 const POLL_MS = 60_000;
+const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
 /**
  * The header bell (2026-11-11). It used to be a decorative emoji; now it is
@@ -207,6 +208,12 @@ export class NotificationBell {
     if (item.meta?.type === 'identity' && item.meta.checkId) {
       this.open.set(false);
       void this.router.navigate(['/identity-checks', item.meta.checkId]);
+    }
+    // A partner's billing (a charge changed, payments stopped) opens it
+    // (2026-12-22). The id is checked before it goes into the address.
+    if (item.meta?.type === 'partner-billing' && OBJECT_ID.test(item.meta.partnerId ?? '')) {
+      this.open.set(false);
+      void this.router.navigate(['/partners', item.meta.partnerId, 'billing']);
     }
     if (item.status === 'READ') return;
     this.items.update((items) =>

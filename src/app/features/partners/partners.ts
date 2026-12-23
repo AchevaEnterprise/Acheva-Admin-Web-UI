@@ -10,6 +10,7 @@ import { WIDE_DIALOG } from '../../core/dialog';
 import { ToastService } from '../../core/services/toast.service';
 import { PhoneFilters } from '../../shared/phone-filters';
 import { SkeletonTable } from '../../shared/skeleton';
+import { PartnerSettlementCard } from './billing/settlement-card';
 import { PartnerCreateDialog } from './partner-create-dialog';
 import { STATUS_LABELS, day } from './partner-rules';
 import { IPartnerDetail, IPartnerRow, PartnerStatus } from './partners.model';
@@ -27,7 +28,7 @@ const STATUSES: readonly PartnerStatus[] = ['SETUP', 'LIVE', 'SUSPENDED'];
   selector: 'app-partners',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatFormFieldModule, MatSelectModule, PhoneFilters, SkeletonTable],
+  imports: [MatFormFieldModule, MatSelectModule, PhoneFilters, SkeletonTable, PartnerSettlementCard],
   template: `
     <div class="adm-page-head">
       <div>
@@ -146,9 +147,12 @@ const STATUSES: readonly PartnerStatus[] = ['SETUP', 'LIVE', 'SUSPENDED'];
         </div>
       }
     </section>
+
+    <app-partner-settlement-card class="pl__settlement" />
   `,
   styles: `
     .pl__wrap { overflow-x: auto; }
+    .pl__settlement { display: block; margin-top: 24px; }
   `,
 })
 export class Partners {
