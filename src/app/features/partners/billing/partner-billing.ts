@@ -11,12 +11,13 @@ import { dayTime, messageOf } from '../partner-rules';
 import { IPartnerDetail } from '../partners.model';
 import { isObjectId, PartnersApiService } from '../partners-api.service';
 import { PartnerBillingApiService } from './billing-api.service';
-import { ChargeSide, IBillingOverview, IChargeHistoryRow, IChargePeriodView, ICounts, IPaystackStatus } from './billing.model';
+import { ChargeSide, IBillingOverview, IChargeHistoryRow, IChargePeriodView, ICounts, IPaystackStatus, IPayoutsStatus } from './billing.model';
 import { BillingChargeCard } from './charge-card';
 import { BillingCountsPanel } from './counts-panel';
 import { BillingInvoicesPanel } from './invoices-panel';
 import { BillingPaymentsPanel } from './payments-panel';
 import { BillingPaystackPanel } from './paystack-panel';
+import { BillingPayoutsPanel } from './payouts-panel';
 import { BillingPeriodDialog, IPeriodDialogData, PeriodDialogResult, PeriodMode } from './period-dialog';
 
 const ACTION_WORD: Readonly<Record<IChargeHistoryRow['action'], string>> = {
@@ -38,7 +39,16 @@ const ACTION_WORD: Readonly<Record<IChargeHistoryRow['action'], string>> = {
   selector: 'app-partner-billing',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Skeleton, BillingChargeCard, BillingPaystackPanel, BillingCountsPanel, BillingPaymentsPanel, BillingInvoicesPanel],
+  imports: [
+    RouterLink,
+    Skeleton,
+    BillingChargeCard,
+    BillingPaystackPanel,
+    BillingPayoutsPanel,
+    BillingCountsPanel,
+    BillingPaymentsPanel,
+    BillingInvoicesPanel,
+  ],
   template: `
     <p class="adm-back m-0 mb-3 acva-para-1">
       @if (partnerId(); as id) {
@@ -136,6 +146,14 @@ const ACTION_WORD: Readonly<Record<IChargeHistoryRow['action'], string>> = {
           (changed)="paystackChanged($event)"
         />
 
+        <app-billing-payouts-panel
+          [partnerId]="p.id"
+          [brand]="brand()"
+          [status]="data.payouts"
+          [connected]="data.paystack.connected"
+          (changed)="payoutsChanged($event)"
+        />
+
         <app-billing-counts-panel
           [partnerId]="p.id"
           [brand]="brand()"
@@ -149,6 +167,7 @@ const ACTION_WORD: Readonly<Record<IChargeHistoryRow['action'], string>> = {
           [brand]="brand()"
           [universities]="universities()"
           [sessions]="data.counts.sessions"
+          [paystack]="data.paystack"
         />
 
         <app-billing-invoices-panel [partnerId]="p.id" [brand]="brand()" />
@@ -320,6 +339,18 @@ export class PartnerBilling {
   paystackChanged(status: IPaystackStatus): void {
     const current = this.overview();
     if (current) this.overview.set({ ...current, paystack: status });
+    // Stopping or resuming the charge per student changes where dues and school fees go too.
+    const id = this.partnerId();
+    if (!id) return;
+    this.api
+      .payouts(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (payouts) => this.payoutsChanged(payouts), error: () => undefined });
+  }
+
+  payoutsChanged(payouts: IPayoutsStatus): void {
+    const current = this.overview();
+    if (current) this.overview.set({ ...current, payouts });
   }
 
   countsChanged(counts: ICounts): void {

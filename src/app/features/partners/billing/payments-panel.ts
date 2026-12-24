@@ -13,18 +13,26 @@ import { Pager } from '../../../shared/pager';
 import { Skeleton } from '../../../shared/skeleton';
 import { dayTime, messageOf } from '../partner-rules';
 import { PartnerBillingApiService } from './billing-api.service';
-import { IPaymentRow, IPaymentsPage, IPaymentsQuery, PaymentStatus } from './billing.model';
+import { IPaymentRow, IPaymentsPage, IPaymentsQuery, IPaystackStatus, PaymentKind, PaymentStatus } from './billing.model';
 
 const STATUS_LABEL: Record<PaymentStatus, string> = { COMPLETED: 'Paid', PENDING: 'Waiting', FAILED: 'Not paid' };
+
+const KIND_TABS: readonly { readonly key: PaymentKind; readonly label: string }[] = [
+  { key: 'SERVICE_CHARGE', label: 'Service charge' },
+  { key: 'DUES', label: 'Departmental dues' },
+  { key: 'SCHOOL_FEES', label: 'School fees' },
+];
 const LIMIT = 50;
 
 const count = (n: number): string => n.toLocaleString('en-GB');
 
 /**
- * Students' payments of the partner's charge per student, as the partner's
- * Paystack took them (white-label §8), each with Paystack's reference, so
- * Acheva can check them against the partner's own Payments page. Dues and
- * school fees still go through Acheva's Paystack, so they are not here.
+ * Payments taken on the partner's Paystack (white-label §8), each with
+ * Paystack's reference, so Acheva can check them against the partner's own
+ * Payments page. One kind at a time: the charge per student (split between
+ * the partner and Acheva), and the dues and school fees its universities'
+ * students paid there, which go whole to the payout accounts. Dues and fees
+ * that went through Acheva's Paystack are not on the partner's, so not here.
  */
 @Component({
   selector: 'app-billing-payments-panel',
@@ -46,10 +54,36 @@ const count = (n: number): string => n.toLocaleString('en-GB');
           {{ downloading() ? 'Preparing…' : 'Download CSV' }}
         </button>
       </div>
-      <p class="bpp__hint bpp__intro">
-        The service charge as {{ brand() }}'s students paid it on their Paystack. Each reference matches their Paystack
-        dashboard.
+      <p class="bpp__hint bpp__intro" data-testid="billing-payments-intro">
+        @switch (kind()) {
+          @case ('DUES') {
+            Departmental dues {{ brand() }}'s students paid on their Paystack, each whole to its department's account.
+          }
+          @case ('SCHOOL_FEES') {
+            School fees {{ brand() }}'s students paid on their Paystack, each whole to its university's account.
+          }
+          @default {
+            The service charge as {{ brand() }}'s students paid it on their Paystack.
+          }
+        }
+        Each reference matches their Paystack dashboard.
       </p>
+
+      <div class="adm-tabs bpp__kinds" role="tablist" aria-label="Which payments">
+        @for (option of kinds; track option.key) {
+          <button
+            type="button"
+            class="adm-tab"
+            role="tab"
+            [class.adm-tab--on]="kind() === option.key"
+            [attr.aria-selected]="kind() === option.key"
+            (click)="choose(option.key)"
+            [attr.data-testid]="'billing-payments-kind-' + option.key"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
 
       <form class="bpp__filters" [formGroup]="filters" novalidate>
         <div class="adm-field bpp__field">
@@ -85,6 +119,19 @@ const count = (n: number): string => n.toLocaleString('en-GB');
             </mat-select>
           </mat-form-field>
         </div>
+        @if (keyOptions().length > 1) {
+          <div class="adm-field bpp__field">
+            <span class="adm-field__label" id="bpp-key-label">Paystack key</span>
+            <mat-form-field appearance="outline" class="adm-mat" subscriptSizing="dynamic">
+              <mat-select formControlName="key" aria-labelledby="bpp-key-label" data-testid="billing-payments-key">
+                <mat-option value="">Every key</mat-option>
+                @for (option of keyOptions(); track option.value) {
+                  <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        }
         <div class="adm-field bpp__field">
           <span class="adm-field__label" id="bpp-status-label">Status</span>
           <mat-form-field appearance="outline" class="adm-mat" subscriptSizing="dynamic">
@@ -112,14 +159,21 @@ const count = (n: number): string => n.toLocaleString('en-GB');
             <span class="bpp__figure">{{ count(data.completed.count) }}</span>
             <span class="bpp__hint">{{ data.completed.count === 1 ? 'payment' : 'payments' }} received</span>
           </div>
-          <div class="bpp__total">
-            <span class="bpp__figure">{{ naira(data.completed.achevaShareKobo) }}</span>
-            <span class="bpp__hint">split to Acheva</span>
-          </div>
-          <div class="bpp__total">
-            <span class="bpp__figure">{{ naira(data.completed.partnerShareKobo) }}</span>
-            <span class="bpp__hint">{{ brand() }}'s share</span>
-          </div>
+          @if (data.kind === 'SERVICE_CHARGE') {
+            <div class="bpp__total">
+              <span class="bpp__figure">{{ naira(data.completed.achevaShareKobo) }}</span>
+              <span class="bpp__hint">split to Acheva</span>
+            </div>
+            <div class="bpp__total">
+              <span class="bpp__figure">{{ naira(data.completed.partnerShareKobo) }}</span>
+              <span class="bpp__hint">{{ brand() }}'s share</span>
+            </div>
+          } @else {
+            <div class="bpp__total">
+              <span class="bpp__figure">{{ naira(data.completed.universityShareKobo) }}</span>
+              <span class="bpp__hint">{{ data.kind === 'DUES' ? 'paid to the departments' : 'paid to the universities' }}</span>
+            </div>
+          }
           <div class="bpp__total">
             <span class="bpp__figure">{{ naira(data.completed.processingFeeKobo) }}</span>
             <span class="bpp__hint">Paystack's charge, paid by students</span>
@@ -134,9 +188,21 @@ const count = (n: number): string => n.toLocaleString('en-GB');
                   <th>Student</th>
                   <th>Date</th>
                   <th>University</th>
-                  <th>Charge</th>
-                  <th>Acheva's share</th>
+                  @if (data.kind === 'SERVICE_CHARGE') {
+                    <th>Charge</th>
+                    <th>Acheva's share</th>
+                  } @else {
+                    <th>Department</th>
+                    @if (data.kind === 'DUES') {
+                      <th>Paid toward</th>
+                    }
+                    <th>{{ data.kind === 'DUES' ? 'Paid to the department' : 'Paid to the university' }}</th>
+                    <th>Paystack's charge</th>
+                  }
                   <th>Status</th>
+                  @if (keyOptions().length > 1) {
+                    <th>Paystack key</th>
+                  }
                   <th>Paystack reference</th>
                 </tr>
               </thead>
@@ -154,8 +220,22 @@ const count = (n: number): string => n.toLocaleString('en-GB');
                         <span class="adm-cell-sub">{{ row.session }}</span>
                       }
                     </td>
-                    <td data-label="Charge">{{ naira(row.chargeKobo) }}</td>
-                    <td data-label="Acheva's share">{{ naira(row.achevaShareKobo) }}</td>
+                    @if (data.kind === 'SERVICE_CHARGE') {
+                      <td data-label="Charge">{{ naira(row.chargeKobo) }}</td>
+                      <td data-label="Acheva's share">{{ naira(row.achevaShareKobo) }}</td>
+                    } @else {
+                      <td data-label="Department">{{ row.department ?? '' }}</td>
+                      @if (data.kind === 'DUES') {
+                        <td data-label="Paid toward">{{ row.paidToward }}</td>
+                      }
+                      <td [attr.data-label]="data.kind === 'DUES' ? 'Paid to the department' : 'Paid to the university'">
+                        {{ naira(row.universityShareKobo) }}
+                        @if (row.payoutNote) {
+                          <span class="adm-cell-sub bpp__note">{{ row.payoutNote }}</span>
+                        }
+                      </td>
+                      <td data-label="Paystack's charge">{{ naira(row.processingFeeKobo) }}</td>
+                    }
                     <td class="adm-aside">
                       <span
                         class="adm-chip"
@@ -165,7 +245,20 @@ const count = (n: number): string => n.toLocaleString('en-GB');
                       >
                         {{ statusLabel(row) }}
                       </span>
+                      @if (row.unconfirmed; as mark) {
+                        <span class="adm-cell-sub bpp__unconfirmed" data-testid="billing-payment-unconfirmed">{{ mark.note }}</span>
+                      }
                     </td>
+                    @if (keyOptions().length > 1) {
+                      <td data-label="Paystack key" class="bpp__key">
+                        @if (row.paystackKey; as key) {
+                          Key {{ key.seq }}
+                          <span class="adm-cell-sub bpp__ref">{{ key.hint }}</span>
+                        } @else {
+                          <span class="adm-cell-sub">Before keys were recorded</span>
+                        }
+                      </td>
+                    }
                     <td data-label="Reference" class="bpp__ref">{{ row.reference }}</td>
                   </tr>
                 }
@@ -175,7 +268,7 @@ const count = (n: number): string => n.toLocaleString('en-GB');
           <app-pager [page]="data.page" [limit]="data.limit" [total]="data.total" (pageChange)="goTo($event)" />
         } @else {
           <p class="adm-empty" data-testid="billing-payments-empty">
-            {{ filtered() ? 'No payments match. Try other dates or filters.' : 'No payments yet. When students pay the service charge, each payment appears here with its Paystack reference.' }}
+            {{ filtered() ? 'No payments match. Try other dates or filters.' : emptyText() }}
           </p>
         }
       } @else {
@@ -192,15 +285,17 @@ const count = (n: number): string => n.toLocaleString('en-GB');
     .bpp__csv { min-height: 44px; }
     .bpp__hint { color: #6b7280; font-size: 0.75rem; line-height: 1.45; }
     .bpp__intro { display: block; margin: 8px 0 16px; }
+    .bpp__note, .bpp__unconfirmed { max-width: 320px; white-space: normal; }
     .bpp__filters {
       display: grid;
-      grid-template-columns: minmax(240px, 1.4fr) repeat(3, minmax(150px, 1fr)) auto;
+      grid-template-columns: minmax(240px, 1.4fr) repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
       align-items: end;
       margin-bottom: 16px;
     }
     .bpp__field { margin: 0; }
-    .bpp__clear { align-self: end; margin-bottom: 6px; }
+    .bpp__clear { align-self: end; justify-self: start; margin-bottom: 6px; }
+    .bpp__key { white-space: nowrap; }
     .bpp__totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .bpp__total { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 10px; background: rgb(119 187 255 / 10%); }
     .bpp__figure { font-size: 1.0625rem; font-weight: 500; color: #1f2937; overflow-wrap: anywhere; }
@@ -220,6 +315,8 @@ export class BillingPaymentsPanel {
   readonly brand = input.required<string>();
   readonly universities = input<readonly { id: string; name: string }[]>([]);
   readonly sessions = input<readonly string[]>([]);
+  /** Their Paystack, with every key on record: the key filter and column, once there is more than one. */
+  readonly paystack = input<IPaystackStatus | null>(null);
 
   readonly filters = new FormGroup({
     from: new FormControl<Date | null>(null),
@@ -229,13 +326,27 @@ export class BillingPaymentsPanel {
     school: new FormControl<string>('', { nonNullable: true }),
     session: new FormControl<string>('', { nonNullable: true }),
     status: new FormControl<PaymentStatus | ''>('', { nonNullable: true }),
+    // A key's id, or NONE for the payments from before keys were recorded.
+    key: new FormControl<string>('', { nonNullable: true }),
   });
 
+  readonly kinds = KIND_TABS;
+  readonly kind = signal<PaymentKind>('SERVICE_CHARGE');
   readonly page = signal<IPaymentsPage | null>(null);
   readonly failed = signal<string | null>(null);
   readonly downloading = signal(false);
   readonly filtered = signal(false);
   private pageNumber = 1;
+
+  /** "Key 2 · sk_live_…a1B2 (in use)", newest first, and the payments from before keys were recorded. */
+  keyOptions(): { value: string; label: string }[] {
+    const status = this.paystack();
+    const options = (status?.keys ?? [])
+      .filter((key) => key.id)
+      .map((key) => ({ value: key.id!, label: `Key ${key.seq} · ${key.keyHint}${key.current ? ' (in use)' : ''}` }));
+    if (status?.paymentsWithoutKey) options.push({ value: 'NONE', label: 'From before keys were recorded' });
+    return options;
+  }
   private request = 0;
 
   readonly count = count;
@@ -260,11 +371,13 @@ export class BillingPaymentsPanel {
   private query(): IPaymentsQuery {
     const value = this.filters.getRawValue();
     return {
+      kind: this.kind(),
       from: dayOf(value.from),
       to: dayOf(value.to),
       school: value.school || null,
       session: value.session || null,
       status: value.status || null,
+      key: value.key || null,
       page: this.pageNumber,
       limit: LIMIT,
     };
@@ -272,7 +385,7 @@ export class BillingPaymentsPanel {
 
   load(): void {
     const query = this.query();
-    this.filtered.set(Boolean(query.from || query.to || query.school || query.session || query.status));
+    this.filtered.set(Boolean(query.from || query.to || query.school || query.session || query.status || query.key));
     this.failed.set(null);
     const request = ++this.request;
     this.api
@@ -293,11 +406,32 @@ export class BillingPaymentsPanel {
     this.load();
   }
 
+  choose(kind: PaymentKind): void {
+    if (kind === this.kind()) return;
+    this.kind.set(kind);
+    this.pageNumber = 1;
+    this.page.set(null);
+    this.load();
+  }
+
+  emptyText(): string {
+    switch (this.kind()) {
+      case 'DUES':
+        return "No payments yet. When students pay departmental dues on their Paystack, each payment appears here with its Paystack reference. Dues paid through Acheva's Paystack are not listed.";
+      case 'SCHOOL_FEES':
+        return "No payments yet. When students pay school fees on their Paystack, each payment appears here with its Paystack reference. Fees paid through Acheva's Paystack, or at the bank, are not listed.";
+      default:
+        return 'No payments yet. When students pay the service charge, each payment appears here with its Paystack reference.';
+    }
+  }
+
   clear(): void {
-    this.filters.reset({ from: null, to: null, school: '', session: '', status: '' });
+    this.filters.reset({ from: null, to: null, school: '', session: '', status: '', key: '' });
   }
 
   statusLabel(row: IPaymentRow): string {
+    // Pending, and no key on record can confirm it: the note under it says why.
+    if (row.unconfirmed) return 'Not confirmed';
     return STATUS_LABEL[row.status] ?? row.status;
   }
 

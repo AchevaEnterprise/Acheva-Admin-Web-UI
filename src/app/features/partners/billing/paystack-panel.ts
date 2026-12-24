@@ -8,6 +8,7 @@ import { dayTime, messageOf } from '../partner-rules';
 import { PartnerBillingApiService } from './billing-api.service';
 import { StopCheckoutsDialog } from './billing-dialogs';
 import { IPaystackStatus } from './billing.model';
+import { BillingPaystackKeys } from './paystack-keys';
 
 /**
  * The partner's own Paystack, as Acheva watches it (white-label §8).
@@ -20,6 +21,7 @@ import { IPaystackStatus } from './billing.model';
   selector: 'app-billing-paystack-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BillingPaystackKeys],
   template: `
     <section class="adm-card bps" aria-labelledby="bps-title" data-testid="billing-paystack">
       <div class="bps__head">
@@ -82,6 +84,9 @@ import { IPaystackStatus } from './billing.model';
           Their owners set the webhook URL in their Paystack dashboard. Acheva also asks Paystack every minute, so a payment
           is recorded either way.
         </p>
+        @if (status().keys.length) {
+          <app-billing-paystack-keys [status]="status()" />
+        }
         @if (problem(); as message) {
           <p class="bps__problem" role="alert" data-testid="billing-paystack-problem">{{ message }}</p>
         }

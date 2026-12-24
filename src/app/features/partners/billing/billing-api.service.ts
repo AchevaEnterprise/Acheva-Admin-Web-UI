@@ -15,12 +15,15 @@ import {
   IPaymentsPage,
   IPaymentsQuery,
   IPaystackStatus,
+  IPayoutsStatus,
   ISettlement,
+  PaymentKind,
 } from './billing.model';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const SESSION = /^\d{4}\/\d{4}$/;
+const KINDS: readonly PaymentKind[] = ['SERVICE_CHARGE', 'DUES', 'SCHOOL_FEES'];
 
 /** A refusal shaped like the API's 404, so pages read it the same way. */
 const notFound = <T>(): Observable<T> => throwError(() => ({ status: 404, error: { message: 'Partner not found.' } }));
@@ -82,6 +85,30 @@ export class PartnerBillingApiService {
     return this.data(this.http.post<IAPIResponse<IPaystackStatus>>(`${this.base(id)}/paystack/stop`, { reason }));
   }
 
+  /** Dues and school fees at the partner's universities: where they go, and each payout account's subaccount. */
+  payouts(id: string): Observable<IPayoutsStatus> {
+    if (!OBJECT_ID.test(id)) return notFound();
+    return this.data(this.http.get<IAPIResponse<IPayoutsStatus>>(`${this.base(id)}/payouts`));
+  }
+
+  /** Ask Paystack where each subaccount settles now; one re-pointed stops them. */
+  checkPayouts(id: string): Observable<IPayoutsStatus> {
+    if (!OBJECT_ID.test(id)) return notFound();
+    return this.data(this.http.post<IAPIResponse<IPayoutsStatus>>(`${this.base(id)}/payouts/check`, {}));
+  }
+
+  /** Send dues and school fees through Acheva's Paystack; the partner's owners read the reason. */
+  stopPayouts(id: string, reason: string): Observable<IPayoutsStatus> {
+    if (!OBJECT_ID.test(id)) return notFound();
+    return this.data(this.http.post<IAPIResponse<IPayoutsStatus>>(`${this.base(id)}/payouts/stop`, { reason }));
+  }
+
+  /** Put every subaccount back to its payout account and send them through the partner's Paystack again. */
+  resumePayouts(id: string): Observable<IPayoutsStatus> {
+    if (!OBJECT_ID.test(id)) return notFound();
+    return this.data(this.http.post<IAPIResponse<IPayoutsStatus>>(`${this.base(id)}/payouts/resume`, {}));
+  }
+
   /** Count the partner's students now instead of at the next sweep. */
   countNow(id: string): Observable<{ counted: number }> {
     if (!OBJECT_ID.test(id)) return notFound();
@@ -140,11 +167,14 @@ export class PartnerBillingApiService {
 
 function paymentParams(query: IPaymentsQuery): HttpParams {
   let params = new HttpParams().set('limit', String(query.limit ?? 50));
+  if (query.kind && KINDS.includes(query.kind)) params = params.set('kind', query.kind);
   if (query.page) params = params.set('page', String(query.page));
   if (query.from && DAY.test(query.from)) params = params.set('from', query.from);
   if (query.to && DAY.test(query.to)) params = params.set('to', query.to);
   if (query.school && OBJECT_ID.test(query.school)) params = params.set('school', query.school);
   if (query.session && SESSION.test(query.session)) params = params.set('session', query.session);
   if (query.status) params = params.set('status', query.status);
+  // A key's id, or NONE: the payments from before keys were recorded.
+  if (query.key && (query.key === 'NONE' || OBJECT_ID.test(query.key))) params = params.set('key', query.key);
   return params;
 }
