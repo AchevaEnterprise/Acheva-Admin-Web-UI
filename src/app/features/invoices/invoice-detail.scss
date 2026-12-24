@@ -58,6 +58,7 @@
 .id__mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
 .id__hint { display: block; margin: 0; color: #6b7280; font-size: 0.75rem; line-height: 1.45; }
 .id__hint + .id__hint { margin-top: 6px; }
+.id__live, .id__online { margin-top: 12px; }
 .id__empty { margin: 0; padding: 16px 0 4px; color: #9ca3af; font-size: 0.875rem; }
 
 .id__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }

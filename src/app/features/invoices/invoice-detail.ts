@@ -89,6 +89,20 @@ export class InvoiceDetail {
   readonly adjustments = computed(() => (this.invoice()?.lines ?? []).filter((line) => line.kind === 'ADJUSTMENT'));
   readonly openNotices = computed(() => (this.invoice()?.notices ?? []).filter((notice) => notice.status === 'OPEN'));
   readonly livePayments = computed(() => (this.invoice()?.payments ?? []).filter((payment) => !payment.cancelled).length);
+  /** Whether the partner can pay this online, said to Acheva. */
+  readonly onlineState = computed(() => {
+    const inv = this.invoice();
+    if (!inv || !this.payable()) return null;
+    const online = inv.online;
+    if (online.available) {
+      return online.maxKobo < online.balanceKobo
+        ? `${inv.partner.name}'s owners can pay up to ${formatNaira(online.maxKobo)} of it online until you answer their message.`
+        : `${inv.partner.name}'s owners can pay it online, on Acheva's Paystack.`;
+    }
+    if (online.closedBecause === 'OFF') return "Paying online is off: the API has no Paystack key for Acheva's own account.";
+    if (online.closedBecause === 'WAITING_ON_NOTICE') return 'Paying online waits on your answer to their message about the rest.';
+    return null;
+  });
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
@@ -198,14 +212,17 @@ export class InvoiceDetail {
   cancelPayment(payment: IInvoicePayment): void {
     const inv = this.invoice();
     if (!inv) return;
+    const online = payment.method === 'ONLINE';
     this.reason({
       title: `Cancel this payment on ${inv.number}?`,
-      intro: `Only a payment recorded by mistake. What it paid is owed again, and ${inv.partner.name}'s owners are told why.`,
+      intro: online
+        ? `This was paid online, and the money is in Acheva's Paystack. Cancel it only once it has been refunded from Paystack's dashboard: what it paid is then owed again, and ${inv.partner.name}'s owners are told why.`
+        : `Only a payment recorded by mistake. What it paid is owed again, and ${inv.partner.name}'s owners are told why.`,
       facts: [
         { label: 'Payment', value: `${formatNaira(payment.amountKobo)} · ${payment.methodLabel}` },
         { label: 'Received', value: formatDay(payment.receivedOn) + (payment.reference ? ` · reference ${payment.reference}` : '') },
       ],
-      placeholder: 'For example: recorded against the wrong invoice.',
+      placeholder: online ? 'For example: refunded from Paystack, paid by the wrong card.' : 'For example: recorded against the wrong invoice.',
       confirmLabel: 'Cancel payment',
       danger: true,
       testId: 'invoice-cancel-payment',

@@ -376,26 +376,62 @@ Acheva's side of the charge per student (the rules are in the root
     share again** (repair), **Stop payments…** with a reason the
     partner's owners read (`StopCheckoutsDialog`), and **Resume
     payments**, which the API refuses while the split is still wrong. Only the partner's owners
-    connect the key;
+    connect the key. **Keys on record** (`paystack-keys.ts`,
+    `app-billing-paystack-keys`, `data-testid="billing-paystack-keys"`,
+    2026-12-24): every key they connected, newest first, with its hint,
+    live or test, who connected and replaced it, its state (in use, kept
+    until a day, refused by Paystack, deleted), whether it was on the same
+    Paystack account as the key before, Acheva's subaccount on its
+    account, and what it took (paid, waiting, not confirmed). A relative
+    of the console's `paystack-keys.ts`, in the third person;
   - **Students counted** (`app-billing-counts-panel`): per university and
     session, paid and unpaid, what is owed to Acheva, the names, and
     **Count now** (a partner that is not live is not counted);
-  - **Payments** (`app-billing-payments-panel`): the service charges paid
-    into the partner's Paystack, with Paystack's reference, both shares,
-    a date range and the other filters, and Download CSV. Dues and school
-    fees still go through Acheva's Paystack, so they are not here.
+  - **Dues and school fees** (`app-billing-payouts-panel`,
+    `payouts-panel.ts`, 2026-12-24): whether the partner's universities'
+    dues and school fees go through its Paystack ("On their Paystack") or
+    Acheva's, and why; when stopped, since when and why (`billing-payouts-
+    stopped`). Each payout account, by university (school fees first):
+    its state, the holder, bank and last four digits, the subaccount code
+    on their Paystack and when it was made, and the problem, the last
+    error or when it was checked. Once the partner has connected
+    Paystack: **Check now** (asks Paystack about every subaccount; a
+    change stops them), **Stop on their Paystack…** (`StopCheckoutsDialog`
+    with `payouts: true`: its own title, text and button; the reason is
+    stored as "Acheva stopped them: …" and the owners read it) and
+    **Resume on their Paystack** (puts each subaccount back; the API
+    refuses while one is still wrong, and the panel shows its sentence);
+  - **Payments** (`app-billing-payments-panel`): what was paid into the
+    partner's Paystack, one kind at a time, as tabs (**Service charge**,
+    **Departmental dues**, **School fees**; `billing-payments-kind-*`),
+    with Paystack's reference, the shares (for dues and school fees, what
+    reached the department or the university, and the split check's
+    note), a date range and the other filters, and Download CSV under the
+    API's name for the kind. Once the partner has more than one key on
+    record: a **Paystack key** filter (`billing-payments-key`, a
+    `mat-select`: every key, each key, or payments from before keys were
+    recorded) and column, and a pending payment no key can confirm shows
+    its "Not confirmed: …" note (`billing-payment-unconfirmed`). The CSVs
+    end with "Paystack key" and "Note".
 - **The bell**: a notice with `meta.type === 'partner-billing'` (the
-  partner connected Paystack or changed its charge, payments stopped)
-  opens that partner's Billing page.
+  partner connected Paystack or changed its charge, payments stopped,
+  dues and school fees stopped on its Paystack) opens that partner's
+  Billing page.
 - **Hand-kept copies with the partner console** (`acheva-partner-WEB-UI`):
   `billing.model.ts` (this copy adds Acheva's settlement account at the
-  end), the charge card, the period dialog, `core/day-first-date.ts`
+  end; both carry the key types), `paystack-keys.ts` (a relative: the
+  same facts in the third person), the charge card, the period dialog,
+  `core/day-first-date.ts`
   (pickers read and written DD/MM/YYYY whatever the locale) and
   `public/styles/components/_datepicker.scss`. Change one, change both.
 - **Phones**: a panel's buttons stack, and its tables (`adm-table`) are
   cards.
 - Covered by `npm run test:partner-billing-admin-ui` in `Acheva-WEB-UI`
-  (168 checks, desktop and phone).
+  (245 checks, desktop and phone; since 2026-12-24 also the Dues and
+  school fees panel against the Paystack stand-in, the Payments tabs,
+  and the partner's key replaced with one on another Paystack account:
+  Keys on record, a late payment confirmed through the kept key, the
+  key filter and column, the CSV and the Activity line).
 
 ## Invoices (white-label §8, monthly, 2026-12-23)
 
@@ -433,6 +469,22 @@ menu item **Invoices**:
     the last);
   - **Void**: only the partner's latest invoice, with no payment standing
     on it ("To void it, cancel its payment first."), with a reason.
+- **Paid online** (2026-12-23/24; the partner's owners pay on Acheva's
+  own Paystack from their invoice's page, white-label §8, "Paying an
+  invoice online"):
+  - the side column says whether they can (`onlineState`: "…can pay it
+    online, on Acheva's Paystack", up to a figure while a "we paid"
+    message waits on Acheva, or why not, e.g. no Paystack key for
+    Acheva's own account);
+  - a checkout still open is named ("Brightpath started paying ₦… online
+    on …"), and the invoice cannot be voided until it finishes or lapses,
+    15 minutes after it opened (the API refuses it too);
+  - an online payment is listed as **Paid online** with Paystack's
+    reference. Acheva never records one by hand: `RecordPaymentDialog`
+    offers no such method (`ManualPaymentMethod`), and the API refuses
+    it. **Cancelling one** warns first that the money is in Acheva's
+    Paystack and must be refunded from Paystack's dashboard before the
+    payment is cancelled.
 - **The Billing page's panel** (`features/partners/billing/invoices-panel.ts`):
   the partner's invoices and totals, **Issue now** for that partner, a
   link to the desk filtered to it, and **who its invoices are made out
@@ -456,4 +508,6 @@ menu item **Invoices**:
 - **Phones**: the tables are cards; an invoice's number, and the partner's
   name on an invoice's page, are 44 px targets.
 - Covered by `npm run test:partner-invoices-ui` in `Acheva-WEB-UI` (229
-  checks with the partner console, desktop and phone).
+  checks with the partner console, desktop and phone), and paying online
+  by `npm run test:invoice-online-ui` (111, both consoles, against a
+  Paystack stand-in; run each alone).

@@ -31,10 +31,18 @@ const REASON_RULE = [Validators.required, Validators.minLength(5), Validators.ma
 
 // ─── Stop students' payments ──────────────────────────────────────────────────
 
+/** What the stop dialog is for: the charge per student, or (`payouts`) dues and school fees on the partner's Paystack. */
+export interface IStopDialogData {
+  readonly brand: string;
+  readonly payouts?: boolean;
+}
+
 /**
  * Stopping students' payments of a partner's charge per student (white-label
- * §8: the guard on Acheva's split). Its owners read the reason on their
- * Billing page and in an email; Acheva resumes it once the split checks out.
+ * §8: the guard on Acheva's split), or, with `payouts`, sending dues and
+ * school fees at its universities through Acheva's Paystack instead of the
+ * partner's. Its owners read the reason on their Billing page and in an
+ * email; Acheva resumes either once it checks out.
  */
 @Component({
   selector: 'app-stop-checkouts-dialog',
@@ -43,11 +51,20 @@ const REASON_RULE = [Validators.required, Validators.minLength(5), Validators.ma
   imports: [ReactiveFormsModule],
   template: `
     <form class="adm-dialog" [formGroup]="form" (ngSubmit)="save()" data-testid="stop-checkouts-form">
-      <h2>Stop students' payments?</h2>
-      <p>
-        {{ data.brand }}'s students cannot pay the charge per student until you resume it. Nothing already paid changes,
-        and students are still counted.
-      </p>
+      @if (data.payouts) {
+        <h2>Stop dues and school fees on their Paystack?</h2>
+        <p>
+          Until you resume them, students at {{ data.brand }}'s universities pay departmental dues and school fees
+          through Acheva's Paystack, as before {{ data.brand }} connected its own. Students can still pay, and nothing
+          already paid changes.
+        </p>
+      } @else {
+        <h2>Stop students' payments?</h2>
+        <p>
+          {{ data.brand }}'s students cannot pay the charge per student until you resume it. Nothing already paid changes,
+          and students are still counted.
+        </p>
+      }
       <label>
         Reason
         <textarea
@@ -55,7 +72,7 @@ const REASON_RULE = [Validators.required, Validators.minLength(5), Validators.ma
           rows="3"
           maxlength="400"
           formControlName="reason"
-          placeholder="For example: Acheva's share is not reaching Acheva's account."
+          [placeholder]="placeholder"
           data-testid="stop-checkouts-reason"
         ></textarea>
         <span class="bsd__hint">{{ data.brand }}'s owners read it on their Billing page and in an email.</span>
@@ -63,7 +80,7 @@ const REASON_RULE = [Validators.required, Validators.minLength(5), Validators.ma
       <div class="adm-dialog__actions">
         <button type="button" class="adm-btn adm-btn--outline" (click)="ref.close()">Cancel</button>
         <button type="submit" class="adm-btn adm-btn--danger" [disabled]="status() !== 'VALID'" data-testid="stop-checkouts-confirm">
-          Stop payments
+          {{ data.payouts ? 'Stop on their Paystack' : 'Stop payments' }}
         </button>
       </div>
     </form>
@@ -74,7 +91,10 @@ const REASON_RULE = [Validators.required, Validators.minLength(5), Validators.ma
 })
 export class StopCheckoutsDialog {
   readonly ref = inject(MatDialogRef<StopCheckoutsDialog, string>);
-  readonly data = inject<{ readonly brand: string }>(MAT_DIALOG_DATA);
+  readonly data = inject<IStopDialogData>(MAT_DIALOG_DATA);
+  readonly placeholder = this.data.payouts
+    ? 'For example: a subaccount on their Paystack settles to another bank account.'
+    : "For example: Acheva's share is not reaching Acheva's account.";
   readonly form = new FormGroup({ reason: new FormControl('', { nonNullable: true, validators: REASON_RULE }) });
   readonly status = toSignal(this.form.statusChanges, { initialValue: this.form.status });
 

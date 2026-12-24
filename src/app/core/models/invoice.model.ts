@@ -12,9 +12,44 @@
 
 export type InvoiceStatus = 'ISSUED' | 'PART_PAID' | 'PAID' | 'VOID';
 export type InvoiceStatusFilter = 'all' | 'open' | 'overdue' | 'paid' | 'void';
-export type InvoicePaymentMethod = 'BANK_TRANSFER' | 'WITHHOLDING_TAX' | 'WAIVED' | 'OTHER';
+/** ONLINE: paid on Acheva's Paystack from the invoice's page, recorded by Paystack's answer, never by hand. */
+export type InvoicePaymentMethod = 'BANK_TRANSFER' | 'WITHHOLDING_TAX' | 'WAIVED' | 'OTHER' | 'ONLINE';
+/** What Acheva records by hand: never ONLINE. */
+export type ManualPaymentMethod = Exclude<InvoicePaymentMethod, 'ONLINE'>;
 export type InvoiceNoticeStatus = 'OPEN' | 'CONFIRMED' | 'DECLINED';
 export type InvoiceLineKind = 'CHARGE' | 'ADJUSTMENT';
+
+/** Paystack's local pricing, as the API sends it. */
+export interface IInvoicePaystackPricing {
+  readonly perMille: number;
+  readonly flatKobo: number;
+  readonly flatWaivedBelowKobo: number;
+  readonly capKobo: number;
+}
+
+/**
+ * Paying the invoice online (2026-12-23), on Acheva's Paystack, with
+ * Paystack's charge on top. `available` false carries the sentence why.
+ */
+export interface IInvoiceOnline {
+  readonly available: boolean;
+  readonly reason: string | null;
+  /** Why it cannot be paid online now, for a page that words it itself. */
+  readonly closedBecause: 'VOID' | 'PAID' | 'OFF' | 'WAITING_ON_NOTICE' | null;
+  readonly balanceKobo: number;
+  /** ₦100, or less when less is left. */
+  readonly minKobo: number;
+  /** What is left, less a "we paid" message Acheva has not answered. */
+  readonly maxKobo: number;
+  readonly pricing: IInvoicePaystackPricing;
+  /** A checkout opened in the last 15 minutes that has not settled. */
+  readonly live: {
+    readonly reference: string;
+    readonly amountKobo: number;
+    readonly startedAt: string;
+    readonly by: string | null;
+  } | null;
+}
 
 /** Where the invoices stand, whatever the page's filter. */
 export interface IInvoiceSummary {
@@ -147,6 +182,7 @@ export interface IInvoiceDetail extends IInvoiceListItem {
   readonly trail: IInvoiceTrailEvent[];
   readonly footerNote: string | null;
   readonly voided: { readonly at: string; readonly reason: string | null } | null;
+  readonly online: IInvoiceOnline;
 }
 
 /** Who invoices are made out to, as the partner (or Acheva) set it. */
@@ -279,7 +315,7 @@ export interface IInvoicesWaiting {
 /** Money Acheva received against an invoice. */
 export interface IInvoicePaymentInput {
   readonly amountKobo: number;
-  readonly method: InvoicePaymentMethod;
+  readonly method: ManualPaymentMethod;
   readonly receivedOn: string;
   readonly reference: string | null;
   readonly note: string | null;
@@ -290,6 +326,7 @@ export const INVOICE_METHOD_LABELS: Readonly<Record<InvoicePaymentMethod, string
   WITHHOLDING_TAX: 'Tax withheld',
   WAIVED: 'Waived',
   OTHER: 'Other',
+  ONLINE: 'Paid online',
 };
 
 /** The API's limits on Acheva's terms. */

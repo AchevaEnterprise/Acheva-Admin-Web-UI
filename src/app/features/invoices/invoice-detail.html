@@ -286,6 +286,14 @@
             }
           }
         </div>
+        @if (inv.online.live; as live) {
+          <p class="id__hint id__live" data-testid="invoice-live-checkout">
+            {{ inv.partner.name }} started paying {{ naira(live.amountKobo) }} online on {{ when(live.startedAt) }}{{ live.by ? ' (' + live.by + ')' : '' }}.
+            It cannot be voided until that checkout finishes or lapses, 15 minutes after it opened.
+          </p>
+        } @else if (onlineState(); as state) {
+          <p class="id__hint id__online" data-testid="invoice-online-state">{{ state }}</p>
+        }
       </section>
 
       <section class="adm-card id__parties" aria-label="From and to">

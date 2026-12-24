@@ -13,7 +13,7 @@ import {
   IAchevaInvoiceDetail,
   IInvoiceNotice,
   INVOICE_METHOD_LABELS,
-  InvoicePaymentMethod,
+  ManualPaymentMethod,
 } from '../../core/models/invoice.model';
 import { nairaInputValue, nairaInWords } from '../../core/money-input';
 import { formatNaira, toKobo } from '../../core/naira';
@@ -23,7 +23,7 @@ import { InvoicesAdminApiService } from './invoices-api.service';
 
 const REASON_MIN = 5;
 
-const METHOD_HINTS: Readonly<Record<InvoicePaymentMethod, string>> = {
+const METHOD_HINTS: Readonly<Record<ManualPaymentMethod, string>> = {
   BANK_TRANSFER: "Money that reached Acheva's account. Check the bank statement first.",
   WITHHOLDING_TAX:
     'Tax the partner withheld and paid to the tax office for Acheva. It counts as paid once Acheva holds the credit note.',
@@ -180,11 +180,12 @@ export class RecordPaymentDialog {
   readonly invoice = this.data.invoice;
   readonly naira = formatNaira;
   readonly today = new Date();
-  readonly methods: readonly InvoicePaymentMethod[] = ['BANK_TRANSFER', 'WITHHOLDING_TAX', 'WAIVED', 'OTHER'];
+  // Never ONLINE: Paystack records those when they are paid.
+  readonly methods: readonly ManualPaymentMethod[] = ['BANK_TRANSFER', 'WITHHOLDING_TAX', 'WAIVED', 'OTHER'];
   readonly methodLabels = INVOICE_METHOD_LABELS;
 
   readonly form = new FormGroup({
-    method: new FormControl<InvoicePaymentMethod>('BANK_TRANSFER', { nonNullable: true }),
+    method: new FormControl<ManualPaymentMethod>('BANK_TRANSFER', { nonNullable: true }),
     amount: new FormControl(nairaInputValue(this.invoice.balanceKobo), { nonNullable: true }),
     receivedOn: new FormControl<Date | null>(null),
     reference: new FormControl('', { nonNullable: true }),
