@@ -23,15 +23,10 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  // Material's own buttons and switches at a phone's size.
-  .mat-mdc-slide-toggle {
-    --mat-slide-toggle-track-width: 40px;
-    --mat-slide-toggle-track-height: 24px;
-    --mat-slide-toggle-selected-handle-size: 18px;
-    --mat-slide-toggle-unselected-handle-size: 14px;
-    --mat-slide-toggle-pressed-handle-size: 20px;
-    --mat-slide-toggle-with-icon-handle-size: 18px;
-    --mat-slide-toggle-handle-surface-color: #fff;
+  // Material's own buttons and switches at a phone's size. The switch is
+  // drawn at 80 % (about 42×26) and keeps its full-size hit area.
+  .mat-mdc-slide-toggle .mdc-switch {
+    transform: scale(0.8);
   }
 
   .mat-mdc-button-base {
