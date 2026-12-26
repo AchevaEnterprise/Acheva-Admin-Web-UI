@@ -625,3 +625,71 @@ export interface ICreatedManagementInvite {
   readonly expiresAt: string;
   readonly inviteLink: string;
 }
+
+// ─── Course edit and delete (the user, 2026-12-24) ───────────────────────────
+
+/** One curriculum row that holds the course (`GET /courses/:id/edit-info`). */
+export interface ICourseCurriculumPlace {
+  readonly departmentId: string;
+  readonly departmentName: string;
+  readonly level: string;
+  readonly semester: string;
+  readonly courseType: string;
+  readonly own: boolean;
+}
+
+/** One saved edit, newest first, its changes already in words. */
+export interface ICourseEditLine {
+  readonly at: string;
+  readonly byName: string;
+  readonly changes: readonly string[];
+  readonly resultsKept: number;
+  readonly curriculumRows: number;
+  readonly minimumsRaised: readonly string[];
+}
+
+/** What the edit and delete dialogs need, from the API. */
+export interface ICourseEditInfo {
+  readonly course: {
+    readonly id: string;
+    readonly courseCode: string;
+    readonly courseTitle: string;
+    readonly courseLoad: number;
+    readonly level: string;
+    readonly semester: string;
+    readonly assessmentShape: 'THEORY' | 'PRACTICAL_ONLY';
+    readonly department: { readonly id: string; readonly name: string | null };
+  };
+  readonly resultCount: number;
+  readonly registrations: number;
+  readonly archive: number;
+  readonly assessmentLocked: string | null;
+  readonly curricula: readonly ICourseCurriculumPlace[];
+  readonly deletable: boolean;
+  readonly deleteRefusal: string | null;
+  readonly history: readonly ICourseEditLine[];
+}
+
+/** A course edit. Only what changed need be sent. */
+export interface ICourseEdit {
+  readonly courseCode?: string;
+  readonly courseTitle?: string;
+  readonly courseLoad?: number;
+  readonly assessmentShape?: 'THEORY' | 'PRACTICAL_ONLY';
+  readonly raiseMinimums?: boolean;
+}
+
+/** What a saved edit answers. */
+export interface ICourseEditAnswer extends ICourseEditInfo {
+  readonly changed: boolean;
+  readonly resultsKept: number;
+  readonly minimumsRaised: readonly string[];
+}
+
+/** A refusal from the edit or delete routes. */
+export interface ICourseEditRefusal {
+  readonly code?: string;
+  readonly message?: string;
+  readonly requiredMinimum?: number;
+  readonly currentMinimum?: number;
+}
