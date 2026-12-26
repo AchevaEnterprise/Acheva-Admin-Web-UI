@@ -5,7 +5,7 @@
       Add, update, and manage all registered educational institutions.
     </p>
   </div>
-  <button type="button" class="adm-btn" (click)="create()">＋ Create School</button>
+  <button type="button" class="adm-btn adm-btn--fab" (click)="create()"><span class="material-icons adm-mi" aria-hidden="true">add</span>Create School</button>
 </div>
 
 @if (!loading() && withoutRule() > 0) {
@@ -93,7 +93,7 @@
                     aria-label="Edit school"
                     (click)="edit(school)"
                   >
-                    ✏️
+                    <span class="material-icons adm-mi" aria-hidden="true">edit</span>
                   </button>
                   <button
                     type="button"

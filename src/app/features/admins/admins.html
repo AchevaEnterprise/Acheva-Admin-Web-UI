@@ -5,7 +5,7 @@
       The platform team. Registration is invite-only.
     </p>
   </div>
-  <button type="button" class="adm-btn" (click)="invite()">＋ Invite Admin</button>
+  <button type="button" class="adm-btn adm-btn--fab" (click)="invite()"><span class="material-icons adm-mi" aria-hidden="true">add</span>Invite Admin</button>
 </div>
 
 <section class="adm-card mb-6">
@@ -52,7 +52,7 @@
             </td>
             <td>
               @if (!invite.usedAt) {
-                <button type="button" class="adm-icon-btn" aria-label="Revoke invite" (click)="revoke(invite)">🗑️</button>
+                <button type="button" class="adm-icon-btn" aria-label="Revoke invite" (click)="revoke(invite)"><span class="material-icons adm-mi" aria-hidden="true">delete_outline</span></button>
               }
             </td>
           </tr>

@@ -18,6 +18,8 @@ import { finalize } from 'rxjs';
 import { ISchool, ISchoolSettings } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
+import { MatDialog } from '@angular/material/dialog';
+import { confirmFirst } from '../../shared/confirm-dialog';
 
 /**
  * Course registration control.
@@ -44,6 +46,7 @@ import { ToastService } from '../../core/services/toast.service';
 export class RegistrationSettings implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(MatDialog);
 
   schools = signal<ISchool[]>([]);
   selectedSchoolId = signal('');
@@ -149,23 +152,29 @@ export class RegistrationSettings implements OnInit {
   }
 
   setGate(gate: 'AUTO' | 'OPEN' | 'CLOSED'): void {
-    this.settingGate.set(gate);
-    this.api
-      .updateSettings(this.selectedSchoolId(), { registrationGate: gate })
-      .pipe(finalize(() => this.settingGate.set(null)))
-      .subscribe({
-        next: (resp) => {
-          this.current.set(resp.data);
-          this.toast.success(
-            gate === 'AUTO'
-              ? 'Gate follows the closing date.'
-              : gate === 'OPEN'
-                ? 'Registration forced OPEN — the closing date is ignored.'
-                : 'Registration CLOSED — students cannot register or edit.',
-          );
-        },
-        error: (err) =>
-          this.toast.error(err?.error?.message ?? 'Could not set the gate.'),
-      });
+    confirmFirst(this.dialog, gate === 'AUTO'
+        ? { title: 'Follow the closing date?', message: 'Registration opens and closes by the dates you set.', confirmLabel: 'Follow dates' }
+        : gate === 'OPEN'
+          ? { title: 'Force registration open?', message: 'Students can register and edit even after the closing date.', confirmLabel: 'Force open' }
+          : { title: 'Close registration now?', message: 'Students cannot register or edit until you open it again.', confirmLabel: 'Close registration', destructive: true }).subscribe(() => {
+      this.settingGate.set(gate);
+      this.api
+        .updateSettings(this.selectedSchoolId(), { registrationGate: gate })
+        .pipe(finalize(() => this.settingGate.set(null)))
+        .subscribe({
+          next: (resp) => {
+            this.current.set(resp.data);
+            this.toast.success(
+              gate === 'AUTO'
+                ? 'Gate follows the closing date.'
+                : gate === 'OPEN'
+                  ? 'Registration forced OPEN — the closing date is ignored.'
+                  : 'Registration CLOSED — students cannot register or edit.',
+            );
+          },
+          error: (err) =>
+            this.toast.error(err?.error?.message ?? 'Could not set the gate.'),
+        });
+    });
   }
 }

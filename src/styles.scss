@@ -271,10 +271,19 @@ body {
   &--amber { background: #fef3c7; color: #92400e; }
 }
 
+.adm-mi {
+  font-size: 18px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
 .adm-icon-btn {
+  display: inline-grid;
+  place-items: center;
   background: none;
   border: none;
   padding: 6px;
+  color: #6b7280;
   border-radius: 6px;
   cursor: pointer;
   font-size: 0.95rem;
@@ -1166,37 +1175,7 @@ body {
     display: none;
   }
 
-  .adm-card {
-    padding: 16px;
-  }
 
-  // A thumb, not a cursor.
-  .adm-btn {
-    min-height: 44px;
-    justify-content: center;
-  }
-
-  .adm-icon-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .adm-link-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
-  // A phone's own switch size.
-  .adm-toggle {
-    width: 52px;
-    height: 32px;
-
-    &::after {
-      width: 28px;
-      height: 28px;
-    }
-  }
 
   .adm-tabs {
     flex-wrap: nowrap;
@@ -1336,4 +1315,169 @@ body {
   max-height: 88dvh;
   padding: 0;
   border-radius: 20px 20px 0 0;
+}
+
+/* ── Compact phone look (2026-12-26) ──────────────────────────────────────
+   Sized like a native app, not a shrunk website: 14–15 px text, 40 px
+   buttons, a 40×24 switch, flat cards with 14 px of padding. Taps stay
+   easy because small controls keep a larger invisible hit area.
+   ─────────────────────────────────────────────────────────────────────── */
+@media (width <= 999px) {
+  body {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .adm-page-head {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .adm-page-intro {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .adm-card {
+    padding: 14px;
+    border-radius: 14px;
+    border-color: #eef0f3;
+    box-shadow: none;
+  }
+
+  // A card that holds a list of rows steps aside: on a phone each row is
+  // its own card on the grey page, as in a native list, not a box in a box.
+  .adm-card:has(> .adm-table:not(.sf-table)),
+  .adm-card:has(> * > .adm-table:not(.sf-table)) {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .adm-btn {
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    justify-content: center;
+  }
+
+  .adm-btn .adm-mi {
+    font-size: 20px;
+  }
+
+  // A page's main "Create" action floats above the tab bar.
+  .adm-btn--fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 20;
+    min-height: 48px;
+    padding: 0 20px 0 16px;
+    border-radius: 16px;
+    box-shadow: 0 6px 16px rgb(39 147 255 / 32%), 0 2px 4px rgb(0 0 0 / 8%);
+  }
+
+  .m-shell__content:has(.adm-btn--fab) {
+    padding-bottom: 88px;
+  }
+
+  .adm-icon-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+
+    .adm-mi {
+      font-size: 20px;
+    }
+
+    // Keeps a 44 px hit area around the 36 px button.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
+  }
+
+  .adm-link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 999px;
+    background: rgb(119 187 255 / 16%);
+    color: #1d7fe0;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .adm-chip {
+    padding: 3px 10px;
+  }
+
+  // A slim switch, like the ones in a phone's own settings.
+  .adm-toggle {
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 24px;
+
+    &::after {
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+    }
+
+    &.adm-toggle--on::after {
+      transform: translateX(16px);
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -10px -4px;
+    }
+  }
+
+  .adm-tab {
+    min-height: 36px;
+    font-size: 13px;
+  }
+
+
+  .adm-table:not(.sf-table) {
+    tbody tr {
+      gap: 2px 10px;
+      padding: 12px 14px;
+      border-color: #eef0f3;
+      border-radius: 14px;
+      font-size: 13px;
+    }
+
+    tbody td:first-child {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    tbody td.adm-row-actions {
+      align-items: center;
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f3f5;
+    }
+  }
+
+  .adm-pager {
+    font-size: 12px;
+  }
+
+  .adm-empty {
+    font-size: 13px;
+  }
 }
