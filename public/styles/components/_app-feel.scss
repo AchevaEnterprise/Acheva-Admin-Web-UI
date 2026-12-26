@@ -1,0 +1,108 @@
+// ── App feel on phones (2026-12-26) ─────────────────────────────────────
+// What makes the app read as an installed app rather than a web page, on
+// top of the phone shell (top bar, tabs, cards) built on 2026-11-30. A
+// hand-kept copy in each of the five Angular apps: change one, change all.
+// The width follows this app's phone query (core/services/viewport.ts).
+
+html {
+  // Turning the phone sideways keeps the type at the size set here.
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (width <= 999px) {
+  body {
+    -webkit-tap-highlight-color: transparent;
+    // No rubber-band bounce past the top or bottom of the app.
+    overscroll-behavior-y: none;
+  }
+
+  // A tap acts at once, without waiting to see if it is a double tap.
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='option'] {
+    touch-action: manipulation;
+  }
+
+  // A notice at the top of the screen sits below the notch and the clock
+  // when the app runs full screen.
+  .cdk-overlay-pane .mat-mdc-snack-bar-container {
+    margin-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+
+  // ── Dialogs rise from the foot of the screen ───────────────────────────
+  // A centred box squeezed to 80% of a phone's width reads as a web page.
+  // Here every dialog is a sheet: edge to edge, anchored to the bottom,
+  // rounded on top with a grab handle, clear of the home bar, and never
+  // taller than the screen. A dialog opened with `full-screen-dialog`
+  // keeps its own shape.
+  .cdk-global-overlay-wrapper:has(> .mat-mdc-dialog-panel:not(.full-screen-dialog)) {
+    align-items: flex-end !important;
+    justify-content: center !important;
+  }
+
+  .mat-mdc-dialog-panel:not(.full-screen-dialog) {
+    width: 100vw !important;
+    min-width: 0 !important;
+    max-width: 100vw !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px) !important;
+    margin: 0 !important;
+
+    .mat-mdc-dialog-container {
+      position: relative;
+      --mdc-dialog-container-shape: 20px 20px 0 0;
+      --mat-dialog-container-shape: 20px 20px 0 0;
+    }
+
+    .mat-mdc-dialog-surface {
+      padding-top: 12px;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      border-radius: 20px 20px 0 0;
+      // Slides up rather than growing from the middle.
+      transform: translateY(48px);
+    }
+
+    .mdc-dialog--open .mat-mdc-dialog-surface,
+    .mdc-dialog--closing .mat-mdc-dialog-surface {
+      transform: none;
+    }
+
+    // The grab handle: a phone's sign that this is a sheet.
+    .mat-mdc-dialog-container::after {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 8px;
+      left: 50%;
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: #d1d5db;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    // A sheet's buttons span its width, the main one last, as a phone's own
+    // sheets do. A wrapped row keeps each button a full thumb wide.
+    .mat-mdc-dialog-actions {
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 16px;
+
+      > button,
+      > a {
+        flex: 1 1 0;
+        min-width: max-content;
+        min-height: 44px;
+        margin: 0;
+      }
+    }
+  }
+}

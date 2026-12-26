@@ -155,8 +155,8 @@
                   {{ statusLabels[ticket.status] }}
                 </span>
               </td>
-              <td>{{ ticket.assignee ? personName(ticket.assignee) : 'Nobody' }}</td>
-              <td style="white-space: nowrap">{{ ticket.updatedAt | date: 'dd/MM/yyyy' }}</td>
+              <td data-label="Assigned to">{{ ticket.assignee ? personName(ticket.assignee) : 'Nobody' }}</td>
+              <td data-label="Updated" style="white-space: nowrap">{{ ticket.updatedAt | date: 'dd/MM/yyyy' }}</td>
             </tr>
           }
         </tbody>
