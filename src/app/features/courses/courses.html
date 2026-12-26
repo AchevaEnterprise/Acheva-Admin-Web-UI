@@ -13,7 +13,7 @@
       {{ importing() ? 'Importing…' : 'Import curriculum' }}
       <input type="file" accept=".xlsx,.csv" hidden (change)="onImportFile($event)" [disabled]="importing()" />
     </label>
-    <button type="button" class="adm-btn" (click)="createCourse()">＋ Create Course</button>
+    <button type="button" class="adm-btn adm-btn--fab" (click)="createCourse()"><span class="material-icons adm-mi" aria-hidden="true">add</span>Create Course</button>
   </div>
 </div>
 

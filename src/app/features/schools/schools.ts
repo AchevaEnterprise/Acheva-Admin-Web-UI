@@ -16,6 +16,7 @@ import { SkeletonTable } from '../../shared/skeleton';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { apiMessage } from '../../core/api-message';
 import { describeRegistrationNumberFormat } from '../../core/registration-number-format';
+import { confirmFirst, switchConfirm } from '../../shared/confirm-dialog';
 
 /** School Management — table with counts, create/edit/toggle/delete. */
 @Component({
@@ -123,12 +124,14 @@ export class Schools implements OnInit {
 
   toggle(school: ISchool): void {
     const next = !(school.isActive ?? true);
-    this.api.updateSchool(school._id, { isActive: next }).subscribe({
-      next: () => {
-        this.toast.success(next ? 'School enabled.' : 'School disabled.');
-        this.load();
-      },
-      error: () => this.toast.error('Could not update school status.'),
+    confirmFirst(this.dialog, switchConfirm('school', school.name, next)).subscribe(() => {
+      this.api.updateSchool(school._id, { isActive: next }).subscribe({
+        next: () => {
+          this.toast.success(next ? 'School enabled.' : 'School disabled.');
+          this.load();
+        },
+        error: () => this.toast.error('Could not update school status.'),
+      });
     });
   }
 

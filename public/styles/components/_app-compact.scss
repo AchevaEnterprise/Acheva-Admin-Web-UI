@@ -1,0 +1,48 @@
+/* ── Compact phone type (2026-12-26) ──────────────────────────────────────
+   The shared `acva-*` scale was set for a desk: a 23 px section heading and
+   18 px body copy read like a website on a 390 px screen. On a phone the
+   scale follows a native app's: 15 px body, 13 px secondary, 17–22 px
+   headings. Fields keep 16 px elsewhere so iOS does not zoom into them.
+   ─────────────────────────────────────────────────────────────────────── */
+@media (width <= 999px) {
+  .acva-display-1 { font-size: 1.75rem; line-height: 1.2; }
+  .acva-heading-1 { font-size: 1.5rem; line-height: 1.25; }
+  .acva-heading-2 { font-size: 1.375rem; line-height: 1.25; }
+  .acva-heading-3 { font-size: 1.25rem; line-height: 1.3; }
+  .acva-heading-4 { font-size: 1.125rem; line-height: 1.3; }
+  .acva-heading-5 { font-size: 1.0625rem; line-height: 1.35; }
+  .acva-heading-6 { font-size: 1rem; line-height: 1.35; }
+  .acva-sub-heading { font-size: 1rem; }
+  .acva-para-3 { font-size: 0.9375rem; }
+  .acva-para-2 { font-size: 0.9375rem; }
+  .acva-para-1 { font-size: 0.8125rem; }
+  .acva-caption { font-size: 0.75rem; }
+
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  // Material's own buttons and switches at a phone's size.
+  .mat-mdc-slide-toggle {
+    --mat-slide-toggle-track-width: 40px;
+    --mat-slide-toggle-track-height: 24px;
+    --mat-slide-toggle-selected-handle-size: 18px;
+    --mat-slide-toggle-unselected-handle-size: 14px;
+    --mat-slide-toggle-pressed-handle-size: 20px;
+    --mat-slide-toggle-with-icon-handle-size: 18px;
+    --mat-slide-toggle-handle-surface-color: #fff;
+  }
+
+  .mat-mdc-button-base {
+    --mat-button-filled-container-height: 40px;
+    --mat-button-outlined-container-height: 40px;
+    --mat-button-protected-container-height: 40px;
+    --mat-button-tonal-container-height: 40px;
+    --mat-button-text-container-height: 36px;
+    --mat-button-filled-label-text-size: 14px;
+    --mat-button-outlined-label-text-size: 14px;
+    --mat-button-text-label-text-size: 14px;
+    --mat-button-protected-label-text-size: 14px;
+  }
+}
