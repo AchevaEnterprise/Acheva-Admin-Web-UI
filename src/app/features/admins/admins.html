@@ -39,8 +39,8 @@
         @for (invite of invites(); track invite._id) {
           <tr>
             <td class="fw-500">{{ invite.email }}</td>
-            <td>{{ invite.invitedBy?.firstname }} {{ invite.invitedBy?.lastname }}</td>
-            <td>{{ invite.expiresAt | date: 'MMM d, y' }}</td>
+            <td data-label="Invited by">{{ invite.invitedBy?.firstname }} {{ invite.invitedBy?.lastname }}</td>
+            <td data-label="Expires">{{ invite.expiresAt | date: 'MMM d, y' }}</td>
             <td>
               <span
                 class="adm-chip"

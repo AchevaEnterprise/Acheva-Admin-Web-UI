@@ -37,7 +37,7 @@
         @for (faculty of faculties(); track faculty._id) {
           <tr>
             <td class="fw-500">{{ faculty.name }}</td>
-            <td>{{ faculty.code || '—' }}</td>
+            <td data-label="Code">{{ faculty.code || '—' }}</td>
             <td>
               <span
                 class="adm-chip"

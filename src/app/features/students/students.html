@@ -86,14 +86,14 @@
                   <span class="adm-cell-sub">{{ student.email }}</span>
                 }
               </td>
-              <td>{{ student.registrationNumber }}</td>
+              <td data-label="Reg. No.">{{ student.registrationNumber }}</td>
               <td>
                 {{ student.department?.name ?? '—' }}
                 @if (student.school) {
                   <span class="adm-cell-sub">{{ student.school.acronym || student.school.name }}</span>
                 }
               </td>
-              <td>{{ standing(student) }}</td>
+              <td data-label="Level">{{ standing(student) }}</td>
               <td>
                 @if (student.missingDetails.length === 0) {
                   <span class="adm-chip adm-chip--tint">Complete</span>
