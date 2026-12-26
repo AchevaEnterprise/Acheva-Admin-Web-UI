@@ -172,13 +172,17 @@ export class AdminApiService {
 
   // ── Schools ───────────────────────────────────────────────────────────────
 
+  // Reads go to `/admins/schools…`, which answers admins only and says
+  // everything (codes, options, switched-off units). The open `/schools…`
+  // look-ups are for the sign-up forms and carry little more than names.
+
   schools(): Observable<IAPIResponse<ISchool[]>> {
-    return this.http.get<IAPIResponse<ISchool[]>>(`${this.base}/schools`);
+    return this.http.get<IAPIResponse<ISchool[]>>(`${this.base}/admins/schools`);
   }
 
   /** One school — for its registration-number rule beside a number being typed. */
   school(id: string): Observable<IAPIResponse<ISchool>> {
-    return this.http.get<IAPIResponse<ISchool>>(`${this.base}/schools/${id}`);
+    return this.http.get<IAPIResponse<ISchool>>(`${this.base}/admins/schools/${id}`);
   }
 
   createSchool(body: ISchoolPayload): Observable<IAPIResponse<ISchool>> {
@@ -206,10 +210,9 @@ export class AdminApiService {
   // ── Faculties / Departments ───────────────────────────────────────────────
 
   faculties(schoolId: string): Observable<IAPIResponse<IFaculty[]>> {
-    // Admin manages the full org tree — include deactivated faculties so they
-    // can be seen and re-enabled (staff/sign-up dropdowns omit this flag).
+    // The full org tree: switched-off faculties come too, to be re-enabled.
     return this.http.get<IAPIResponse<IFaculty[]>>(
-      `${this.base}/schools/${schoolId}/faculties?includeInactive=true`,
+      `${this.base}/admins/schools/${schoolId}/faculties`,
     );
   }
 
@@ -234,9 +237,9 @@ export class AdminApiService {
   }
 
   departments(facultyId: string): Observable<IAPIResponse<IDepartment[]>> {
-    // Include deactivated departments for admin management (see `faculties`).
+    // Switched-off departments come too (see `faculties`).
     return this.http.get<IAPIResponse<IDepartment[]>>(
-      `${this.base}/schools/faculties/${facultyId}/departments?includeInactive=true`,
+      `${this.base}/admins/schools/faculties/${facultyId}/departments`,
     );
   }
 
@@ -392,8 +395,9 @@ export class AdminApiService {
     );
   }
 
-  get curriculumTemplateUrl(): string {
-    return `${this.base}/curriculum/template`;
+  /** The curriculum sheet to fill in. Asked for signed in: the API opens it to admins only. */
+  curriculumTemplate(): Observable<Blob> {
+    return this.http.get(`${this.base}/curriculum/template`, { responseType: 'blob' });
   }
 
   createCourse(body: ICreateCoursePayload): Observable<IAPIResponse<unknown>> {

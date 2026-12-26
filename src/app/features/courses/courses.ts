@@ -719,7 +719,19 @@ export class Courses implements OnInit {
   }
 
   downloadTemplate(): void {
-    window.open(this.api.curriculumTemplateUrl, '_blank');
+    this.api.curriculumTemplate().subscribe({
+      next: (sheet) => {
+        const url = URL.createObjectURL(sheet);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'curriculum-import-template.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.toast.error('The template could not be downloaded. Please try again.'),
+    });
   }
 
   createCourse(): void {
