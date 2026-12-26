@@ -371,6 +371,10 @@ export class CurriculumOptionDialog {
   templateUrl: './courses.html',
   styles: [
     '.cur-option { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }',
+    // Edit and Delete (2026-12-26): 8 px apart, kept on one line and to the
+    // right of the row; on a phone the row is a card and they sit at its foot.
+    'td.cur-actions-cell { text-align: right; white-space: nowrap; }',
+    '.cur-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }',
     '.block-min-warning { background: rgba(119, 187, 255, 0.18); color: #1f2937; padding: 8px 12px; border-radius: 8px; }',
   ],
 })
