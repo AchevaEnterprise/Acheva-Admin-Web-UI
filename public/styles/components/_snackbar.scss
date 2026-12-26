@@ -19,7 +19,50 @@
 }
 
 // Error toasts read as an alert without losing legibility.
+// Material 20 reads the --mat- token; the --mdc- one is kept for older builds.
 .admin-toast-error {
+  --mat-snack-bar-container-color: #b91c1c;
   --mdc-snackbar-container-color: #b91c1c;
   --mat-snack-bar-button-color: #ffffff;
+}
+
+// Phone (2026-12-26): a banner across the top like an app's own notice.
+// Material's phone width (100vw plus its margin) ran past the screen edge
+// and the 344px minimum squeezed the text; here the toast spans the screen
+// less 12px each side, under the notch, rounded and lifted off the page.
+@media (width <= 999px) {
+  .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
+    max-width: 100% !important;
+  }
+
+  .mat-mdc-snack-bar-container {
+    width: calc(100vw - 24px) !important;
+    max-width: 520px;
+    margin: calc(8px + env(safe-area-inset-top, 0px)) 12px 0 !important;
+  }
+
+  .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+    width: 100%;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding-right: 6px;
+    border-radius: 14px;
+    box-shadow:
+      0 10px 28px rgb(15 23 42 / 22%),
+      0 0 0 1px rgb(15 23 42 / 6%);
+  }
+
+  .mat-mdc-snack-bar-container .mdc-snackbar__label {
+    padding: 12px 8px 12px 14px;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .mat-mdc-snack-bar-container .mat-mdc-snack-bar-action {
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 0.8125rem;
+  }
 }
