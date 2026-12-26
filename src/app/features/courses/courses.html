@@ -159,6 +159,7 @@
             @if (departmentOptions().length > 0) {
               <th>Option</th>
             }
+            <th><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -193,6 +194,26 @@
                   </span>
                 </td>
               }
+              <td class="adm-row-actions">
+                <button
+                  type="button"
+                  class="adm-link-btn"
+                  [attr.data-testid]="'edit-' + row.course.courseCode"
+                  [attr.aria-label]="'Edit ' + row.course.courseCode"
+                  (click)="editCourse(row)"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  class="adm-link-btn adm-link-btn--danger"
+                  [attr.data-testid]="'delete-' + row.course.courseCode"
+                  [attr.aria-label]="'Delete ' + row.course.courseCode"
+                  (click)="deleteCourse(row)"
+                >
+                  Delete
+                </button>
+              </td>
             </tr>
           }
         </tbody>

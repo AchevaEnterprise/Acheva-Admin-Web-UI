@@ -36,8 +36,15 @@ import {
 } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
+import { WIDE_DIALOG } from '../../core/dialog';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { SkeletonTable } from '../../shared/skeleton';
+import {
+  CourseDeleteDialog,
+  CourseDeleteOutcome,
+  CourseEditDialog,
+  ICourseDialogData,
+} from './course-edit-dialogs';
 
 // ─── Create Course dialog (per Figma) ────────────────────────────────────────
 
@@ -673,6 +680,37 @@ export class Courses implements OnInit {
                   this.toast.error(err?.error?.message ?? 'Could not save the option.'),
               });
           });
+      });
+  }
+
+  /**
+   * Edit the row's course. The change applies from now on: results already
+   * created keep the course as it was (the user, 2026-12-24).
+   */
+  editCourse(row: ICurriculumRow): void {
+    this.dialog
+      .open<CourseEditDialog, ICourseDialogData>(CourseEditDialog, {
+        ...WIDE_DIALOG,
+        autoFocus: false,
+        data: { courseId: row.course._id, courseCode: row.course.courseCode },
+      })
+      .afterClosed()
+      .subscribe((saved) => {
+        if (saved) this.load();
+      });
+  }
+
+  /** Delete the row's course, if nothing names it; the API says why not. */
+  deleteCourse(row: ICurriculumRow): void {
+    this.dialog
+      .open<CourseDeleteDialog, ICourseDialogData, CourseDeleteOutcome>(CourseDeleteDialog, {
+        autoFocus: false,
+        data: { courseId: row.course._id, courseCode: row.course.courseCode },
+      })
+      .afterClosed()
+      .subscribe((outcome) => {
+        if (outcome === 'deleted') this.load();
+        if (outcome === 'edit') this.editCourse(row);
       });
   }
 

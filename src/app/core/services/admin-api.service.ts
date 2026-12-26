@@ -20,6 +20,9 @@ import {
   IManagementAccountRow,
   IManagementInviteRow,
   ManagementOffice,
+  ICourseEdit,
+  ICourseEditAnswer,
+  ICourseEditInfo,
   ICreateCoursePayload,
   IBlockMinimum,
   ICurriculumEntryCheck,
@@ -395,6 +398,34 @@ export class AdminApiService {
 
   createCourse(body: ICreateCoursePayload): Observable<IAPIResponse<unknown>> {
     return this.http.post<IAPIResponse<unknown>>(`${this.base}/courses`, body);
+  }
+
+  /** The course, its results, curriculum rows, delete verdict and edits. */
+  courseEditInfo(courseId: string): Observable<IAPIResponse<ICourseEditInfo>> {
+    return this.http.get<IAPIResponse<ICourseEditInfo>>(
+      `${this.base}/courses/${courseId}/edit-info`,
+    );
+  }
+
+  /**
+   * Edit a course from now on: results already created keep it as it was
+   * (the user, 2026-12-24). `MINIMUM_BELOW_REQUIRED` until sent with
+   * `raiseMinimums`.
+   */
+  editCourse(courseId: string, edit: ICourseEdit): Observable<IAPIResponse<ICourseEditAnswer>> {
+    return this.http.patch<IAPIResponse<ICourseEditAnswer>>(
+      `${this.base}/courses/${courseId}`,
+      edit,
+    );
+  }
+
+  /** Delete a course with no results; Acheva's delete clears every curriculum row. */
+  deleteCourse(
+    courseId: string,
+  ): Observable<IAPIResponse<{ deleted: boolean; courseCode: string }>> {
+    return this.http.delete<IAPIResponse<{ deleted: boolean; courseCode: string }>>(
+      `${this.base}/courses/${courseId}`,
+    );
   }
 
   /** Classify one course in a department's curriculum block. */

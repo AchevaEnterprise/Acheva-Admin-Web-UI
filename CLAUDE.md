@@ -204,6 +204,29 @@ required electives (the rule is in the root `CLAUDE.md`).
 - **Import**: refused semesters are listed, with an offer to import again
   with `raiseMinimums=true`. The report lists the minimums it raised.
 
+## Course edit and delete (2026-12-24)
+
+The rules are in the root `CLAUDE.md` ("Course edit and delete").
+- **Courses page**: each curriculum row has **Edit** and **Delete**
+  (an Actions column; `.adm-link-btn`, Delete with `--danger`). The
+  dialogs are `CourseEditDialog` and `CourseDeleteDialog` in
+  `features/courses/course-edit-dialogs.ts`, opened `WIDE_DIALOG`; both
+  read `GET /courses/:id/edit-info` first.
+- **Edit** says the edit applies from now on, naming the department, and
+  shows what follows: the results that keep the course as it was, the
+  Course Type locked once there is a result, the curriculum rows that
+  follow, and the course's last edits (Acheva's signed "Acheva"). A
+  minimum that must rise is asked ("Raise to N units and save") and
+  resent with `raiseMinimums: true`; Acheva may raise any department's.
+  A refusal is scrolled into view; its `scroll-margin-bottom: 112px`
+  keeps it clear of the sticky `.adm-dialog__actions`.
+- **Delete** confirms a course with no results and takes it off every
+  curriculum; one that cannot go says why and offers **Edit instead**.
+- `core/course-code.ts` is a hand-kept copy of the API's code rule (the
+  staff app has another).
+- `npm run test:course-edit-ui` in `Acheva-WEB-UI` drives it (73 checks
+  with the Head's side).
+
 ## Phones (2026-11-30)
 
 ≤ 999 px (`core/services/viewport.ts`) the shell is an app: top bar (page

@@ -927,6 +927,12 @@ body {
 
   &:hover:not(:disabled) { text-decoration: underline; }
   &:disabled { opacity: 0.5; cursor: default; }
+
+  // Delete a course (2026-12-24): the red of `.adm-btn--danger`.
+  &--danger {
+    border-color: #fecaca;
+    color: #b91c1c;
+  }
 }
 
 // A native checkbox with its words (the Partners page, 2026-12-21). Brand
