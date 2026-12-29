@@ -23,10 +23,10 @@ export function kindLabel(kind: IIdentityCheckRow['kind']): string {
   return kind === 'ALUMNUS' ? 'Alumnus' : 'Student';
 }
 
-/** Why it reached Acheva: they asked, or the three photo tries ran out. */
-export function whyHere(row: Pick<IIdentityCheckRow, 'reviewAskedFor' | 'attemptCount'>): string {
+/** A text match still requires independent verification. */
+export function whyHere(row: Pick<IIdentityCheckRow, 'reviewAskedFor' | 'attemptCount' | 'lastReasons'>): string {
   if (row.reviewAskedFor) return 'Asked for a person to check';
-  return `After ${row.attemptCount} photo${row.attemptCount === 1 ? '' : 's'} the check could not confirm`;
+  return 'ID submitted for independent verification';
 }
 
 /** "21/12/2026, 14:05": day first, as everywhere in the console. */

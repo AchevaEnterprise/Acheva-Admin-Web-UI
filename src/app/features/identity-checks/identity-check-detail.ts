@@ -151,7 +151,7 @@ export class RejectIdentityDialog {
                     [class.adm-chip--tint]="attempt.passed"
                     [class.adm-chip--outline]="!attempt.passed"
                   >
-                    {{ attempt.passed ? 'Passed' : 'Not confirmed' }}
+                    {{ attempt.passed ? 'Text matched' : 'Text did not match' }}
                   </span>
                 </header>
                 <dl class="adm-dl">
@@ -182,8 +182,7 @@ export class RejectIdentityDialog {
                   }
                 } @else {
                   <p class="icd__muted m-0">
-                    Not kept. Photos are deleted once a check is decided, and a photo that passed is
-                    never stored.
+                    Photo unavailable. Photos are deleted after a decision.
                   </p>
                 }
               </article>
@@ -196,14 +195,26 @@ export class RejectIdentityDialog {
             <h3 class="adm-section-title">Decide</h3>
             <p class="icd__muted">{{ why(c) }}, {{ when(c.reviewRequestedAt) }}.</p>
             <p class="icd__muted">
-              Confirming opens their portal at once. Rejecting gives them three new photo tries.
-              Either way they are emailed.
+              A text match does not establish authenticity. Verify the original ID in person
+              or through the issuing authority before confirming.
             </p>
+            <label class="adm-field">
+              <span class="adm-field__label">Independent verification method</span>
+              <select class="adm-input" [value]="source() ?? ''" (change)="setSource($event)">
+                <option value="">Choose a method</option>
+                <option value="ISSUER_VERIFICATION">Issuing authority verification</option>
+                <option value="IN_PERSON_ORIGINAL">Original ID inspected in person</option>
+              </select>
+            </label>
+            <label class="icd__muted">
+              <input type="checkbox" [checked]="attested()" (change)="setAttested($event)" />
+              I independently verified this person's identity using the method above.
+            </label>
             <div class="icd__actions">
               <button
                 type="button"
                 class="adm-btn"
-                [disabled]="busy()"
+                [disabled]="busy() || !source() || !attested()"
                 data-testid="identity-approve"
                 (click)="approve(c)"
               >
@@ -226,6 +237,10 @@ export class RejectIdentityDialog {
               <dd>{{ label(c) }}</dd>
               <dt>Decided</dt>
               <dd>{{ when(c.decidedAt) }}</dd>
+              @if (c.verificationSource) {
+                <dt>Verification method</dt>
+                <dd>{{ c.verificationSource === 'ISSUER_VERIFICATION' ? 'Issuing authority' : 'Original ID inspected in person' }}</dd>
+              }
               @if (c.decisionReason) {
                 <dt>Reason given</dt>
                 <dd data-testid="identity-detail-reason">{{ c.decisionReason }}</dd>
@@ -302,6 +317,18 @@ export class IdentityCheckDetail {
   readonly label = statusLabel;
   readonly why = whyHere;
   readonly when = dayTime;
+  readonly source = signal<'ISSUER_VERIFICATION' | 'IN_PERSON_ORIGINAL' | null>(null);
+  readonly attested = signal(false);
+
+  setSource(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.source.set(value === 'ISSUER_VERIFICATION' || value === 'IN_PERSON_ORIGINAL' ? value : null);
+    this.attested.set(false);
+  }
+
+  setAttested(event: Event): void {
+    this.attested.set((event.target as HTMLInputElement).checked);
+  }
 
   constructor() {
     this.destroyRef.onDestroy(() => this.dropImages());
@@ -316,17 +343,19 @@ export class IdentityCheckDetail {
   }
 
   approve(c: IIdentityCheck): void {
+    const verificationSource = this.source();
+    if (!verificationSource || !this.attested()) return;
     const data: IConfirmData = {
       title: `Confirm ${c.fullName}?`,
       message:
-        'Only if the ID in a photo is theirs and carries their names. Their portal opens at once and they are emailed.',
+        'Confirm only after independently verifying the original ID. Their portal opens at once and they are emailed.',
       confirmLabel: "Confirm it's them",
     };
     this.dialog
       .open(ConfirmDialog, { data })
       .afterClosed()
       .subscribe((yes) => {
-        if (yes) this.decide(c, { decision: 'APPROVE' }, `${c.fullName} is confirmed.`);
+        if (yes) this.decide(c, { decision: 'APPROVE', verificationSource }, `${c.fullName} is confirmed.`);
       });
   }
 
@@ -341,7 +370,7 @@ export class IdentityCheckDetail {
 
   private decide(
     c: IIdentityCheck,
-    body: { decision: 'APPROVE' | 'REJECT'; reason?: string },
+    body: { decision: 'APPROVE' | 'REJECT'; reason?: string; verificationSource?: 'ISSUER_VERIFICATION' | 'IN_PERSON_ORIGINAL' },
     done: string,
   ): void {
     this.busy.set(true);
@@ -364,6 +393,8 @@ export class IdentityCheckDetail {
   }
 
   private load(id: string): void {
+    this.source.set(null);
+    this.attested.set(false);
     this.loading.set(true);
     this.api
       .identityCheck(id)
