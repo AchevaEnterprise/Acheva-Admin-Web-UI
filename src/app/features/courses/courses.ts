@@ -370,7 +370,21 @@ export class CurriculumOptionDialog {
   imports: [MatFormFieldModule, MatSelectModule, SkeletonTable],
   templateUrl: './courses.html',
   styles: [
-    '.cur-option { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }',
+    // The option's name, then Change (2026-12-29): every row is the same width,
+    // so the buttons share one column and a long name wraps beside its button.
+    '.cur-option { display: flex; align-items: center; gap: 8px; max-width: 240px; }',
+    '.cur-option__name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }',
+    '.cur-option .adm-link-btn { flex: 0 0 auto; }',
+    // On a phone the row is a card: the option takes a full line, with Change
+    // at the card's right edge, above Edit and Delete.
+    `@media (width <= 999px) {
+      .adm-table:not(.sf-table) tbody td[data-label].cur-option-cell { display: flex; flex: 1 1 100%; align-items: center; gap: 4px; }
+      .cur-option { flex: 1 1 auto; min-width: 0; max-width: none; }
+    }`,
+    // Edit and Delete (2026-12-26): 8 px apart, kept on one line and to the
+    // right of the row; on a phone the row is a card and they sit at its foot.
+    'td.cur-actions-cell { text-align: right; white-space: nowrap; }',
+    '.cur-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }',
     '.block-min-warning { background: rgba(119, 187, 255, 0.18); color: #1f2937; padding: 8px 12px; border-radius: 8px; }',
   ],
 })
@@ -715,7 +729,19 @@ export class Courses implements OnInit {
   }
 
   downloadTemplate(): void {
-    window.open(this.api.curriculumTemplateUrl, '_blank');
+    this.api.curriculumTemplate().subscribe({
+      next: (sheet) => {
+        const url = URL.createObjectURL(sheet);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'curriculum-import-template.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.toast.error('The template could not be downloaded. Please try again.'),
+    });
   }
 
   createCourse(): void {

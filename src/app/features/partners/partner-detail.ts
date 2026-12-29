@@ -8,7 +8,7 @@ import { environment } from '../../../environments/environment';
 import { IAPIResponse } from '../../core/models/api-response.model';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { ToastService } from '../../core/services/toast.service';
-import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
+import { confirmFirst, ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Skeleton } from '../../shared/skeleton';
 import { PartnerBillingSummary } from './billing/billing-summary';
 import { PartnerActivity } from './partner-activity';
@@ -453,11 +453,15 @@ export class PartnerDetail {
 
   togglePoweredBy(p: IPartnerDetail): void {
     const on = !p.showPoweredBy;
-    this.save(
-      this.api.update(p.id, { showPoweredBy: on }),
-      on ? '"Powered by Acheva" will show.' : '"Powered by Acheva" is hidden.',
-      'The setting could not be saved.',
-    );
+    confirmFirst(this.dialog, on
+        ? { title: 'Show "Powered by Acheva"?', message: `${p.name}'s clients will see Acheva's name in their apps.`, confirmLabel: 'Show it' }
+        : { title: 'Hide "Powered by Acheva"?', message: `${p.name}'s clients will no longer see Acheva's name in their apps.`, confirmLabel: 'Hide it' }).subscribe(() => {
+      this.save(
+        this.api.update(p.id, { showPoweredBy: on }),
+        on ? '"Powered by Acheva" will show.' : '"Powered by Acheva" is hidden.',
+        'The setting could not be saved.',
+      );
+    });
   }
 
   edit(p: IPartnerDetail): void {

@@ -208,7 +208,8 @@ required electives (the rule is in the root `CLAUDE.md`).
 
 The rules are in the root `CLAUDE.md` ("Course edit and delete").
 - **Courses page**: each curriculum row has **Edit** and **Delete**
-  (an Actions column; `.adm-link-btn`, Delete with `--danger`). The
+  (an Actions column; `.adm-link-btn`, Delete with `--danger`, the two
+  8 px apart in `.cur-actions` and kept on one line, 2026-12-26). The
   dialogs are `CourseEditDialog` and `CourseDeleteDialog` in
   `features/courses/course-edit-dialogs.ts`, opened `WIDE_DIALOG`; both
   read `GET /courses/:id/edit-info` first.

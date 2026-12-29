@@ -13,7 +13,7 @@
       {{ importing() ? 'Importing…' : 'Import curriculum' }}
       <input type="file" accept=".xlsx,.csv" hidden (change)="onImportFile($event)" [disabled]="importing()" />
     </label>
-    <button type="button" class="adm-btn" (click)="createCourse()">＋ Create Course</button>
+    <button type="button" class="adm-btn adm-btn--fab" (click)="createCourse()"><span class="material-icons adm-mi" aria-hidden="true">add</span>Create Course</button>
   </div>
 </div>
 
@@ -180,9 +180,9 @@
               </td>
               <td data-label="Elective group">{{ row.electiveGroup || '—' }}</td>
               @if (departmentOptions().length > 0) {
-                <td data-label="Option">
+                <td data-label="Option" class="cur-option-cell">
                   <span class="cur-option">
-                    {{ row.optionNames?.length ? row.optionNames!.join(', ') : 'Every student' }}
+                    <span class="cur-option__name">{{ row.optionNames?.length ? row.optionNames!.join(', ') : 'Every student' }}</span>
                     <button
                       type="button"
                       class="adm-link-btn"
@@ -194,25 +194,27 @@
                   </span>
                 </td>
               }
-              <td class="adm-row-actions">
-                <button
-                  type="button"
-                  class="adm-link-btn"
-                  [attr.data-testid]="'edit-' + row.course.courseCode"
-                  [attr.aria-label]="'Edit ' + row.course.courseCode"
-                  (click)="editCourse(row)"
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  class="adm-link-btn adm-link-btn--danger"
-                  [attr.data-testid]="'delete-' + row.course.courseCode"
-                  [attr.aria-label]="'Delete ' + row.course.courseCode"
-                  (click)="deleteCourse(row)"
-                >
-                  Delete
-                </button>
+              <td class="adm-row-actions cur-actions-cell">
+                <span class="cur-actions">
+                  <button
+                    type="button"
+                    class="adm-link-btn"
+                    [attr.data-testid]="'edit-' + row.course.courseCode"
+                    [attr.aria-label]="'Edit ' + row.course.courseCode"
+                    (click)="editCourse(row)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="adm-link-btn adm-link-btn--danger"
+                    [attr.data-testid]="'delete-' + row.course.courseCode"
+                    [attr.aria-label]="'Delete ' + row.course.courseCode"
+                    (click)="deleteCourse(row)"
+                  >
+                    Delete
+                  </button>
+                </span>
               </td>
             </tr>
           }

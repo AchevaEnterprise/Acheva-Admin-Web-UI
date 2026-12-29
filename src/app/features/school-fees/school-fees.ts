@@ -50,6 +50,7 @@ import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { Skeleton } from '../../shared/skeleton';
 import { ReceiptsReview } from './receipts-review';
+import { confirmFirst } from '../../shared/confirm-dialog';
 
 /** A fee's place in the grid: department × level × option ('' = every option). */
 const feeKey = (department: string, level: string, option: string | null): string =>
@@ -496,33 +497,37 @@ export class SchoolFees implements OnInit {
   publish(): void {
     const view = this.view();
     if (!view || this.publishBlocker()) return;
-    this.saving.set(true);
-    this.api
-      .publishSchoolFeePlan(this.schoolId(), view.session)
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: (resp) => {
-          this.adopt(resp.data);
-          this.toast.success(`${resp.data.session} school fees are open for payment.`);
-        },
-        error: (err) => this.toast.error(err?.error?.message ?? 'Could not publish the plan.'),
-      });
+    confirmFirst(this.dialog, { title: `Open ${view.session} school fees for payment?`, message: 'Students can start paying these fees straight away.', confirmLabel: 'Open for payment' }).subscribe(() => {
+      this.saving.set(true);
+      this.api
+        .publishSchoolFeePlan(this.schoolId(), view.session)
+        .pipe(finalize(() => this.saving.set(false)))
+        .subscribe({
+          next: (resp) => {
+            this.adopt(resp.data);
+            this.toast.success(`${resp.data.session} school fees are open for payment.`);
+          },
+          error: (err) => this.toast.error(err?.error?.message ?? 'Could not publish the plan.'),
+        });
+    });
   }
 
   unpublish(): void {
     const view = this.view();
     if (!view) return;
-    this.saving.set(true);
-    this.api
-      .unpublishSchoolFeePlan(this.schoolId(), view.session)
-      .pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: (resp) => {
-          this.adopt(resp.data);
-          this.toast.success('Withdrawn — students can no longer pay these fees.');
-        },
-        error: (err) => this.toast.error(err?.error?.message ?? 'Could not withdraw the plan.'),
-      });
+    confirmFirst(this.dialog, { title: `Withdraw ${view.session} school fees?`, message: 'Students can no longer pay these fees until you open them again.', confirmLabel: 'Withdraw', destructive: true }).subscribe(() => {
+      this.saving.set(true);
+      this.api
+        .unpublishSchoolFeePlan(this.schoolId(), view.session)
+        .pipe(finalize(() => this.saving.set(false)))
+        .subscribe({
+          next: (resp) => {
+            this.adopt(resp.data);
+            this.toast.success('Withdrawn — students can no longer pay these fees.');
+          },
+          error: (err) => this.toast.error(err?.error?.message ?? 'Could not withdraw the plan.'),
+        });
+    });
   }
 
   editAccount(): void {

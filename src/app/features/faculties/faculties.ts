@@ -23,6 +23,7 @@ import { IFaculty, ISchool } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { SkeletonTable } from '../../shared/skeleton';
+import { confirmFirst, switchConfirm } from '../../shared/confirm-dialog';
 
 // ─── Create/Edit dialog ───────────────────────────────────────────────────────
 
@@ -220,12 +221,14 @@ export class Faculties implements OnInit {
 
   toggle(faculty: IFaculty): void {
     const next = !(faculty.isActive ?? true);
-    this.api.updateFaculty(faculty._id, { isActive: next }).subscribe({
-      next: () => {
-        this.toast.success(next ? 'Faculty enabled.' : 'Faculty disabled.');
-        this.load();
-      },
-      error: () => this.toast.error('Could not update faculty status.'),
+    confirmFirst(this.dialog, switchConfirm('faculty', faculty.name, next)).subscribe(() => {
+      this.api.updateFaculty(faculty._id, { isActive: next }).subscribe({
+        next: () => {
+          this.toast.success(next ? 'Faculty enabled.' : 'Faculty disabled.');
+          this.load();
+        },
+        error: () => this.toast.error('Could not update faculty status.'),
+      });
     });
   }
 }

@@ -31,6 +31,7 @@ import { WIDE_DIALOG } from '../../core/dialog';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { SkeletonTable } from '../../shared/skeleton';
+import { confirmFirst, switchConfirm } from '../../shared/confirm-dialog';
 
 // ─── Create/Edit dialog ───────────────────────────────────────────────────────
 
@@ -195,6 +196,7 @@ export class DepartmentOptionsDialog {
   readonly department = inject<IDepartment>(MAT_DIALOG_DATA);
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(MatDialog);
 
   readonly options = signal<readonly IDepartmentOption[]>(this.department.options ?? []);
   readonly busy = signal(false);
@@ -240,10 +242,14 @@ export class DepartmentOptionsDialog {
 
   toggle(option: IDepartmentOption): void {
     const isActive = option.isActive === false;
-    this.run(
-      this.api.updateDepartmentOption(this.department._id, option._id, { isActive }),
-      isActive ? `${option.name} can be chosen again.` : `${option.name} switched off for new choices.`,
-    );
+    confirmFirst(this.dialog, isActive
+        ? { title: `Switch ${option.name} on?`, message: 'Students can choose it again.', confirmLabel: 'Switch on' }
+        : { title: `Switch ${option.name} off?`, message: 'New students can no longer choose it. Students who already chose it keep it.', confirmLabel: 'Switch off', destructive: true }).subscribe(() => {
+      this.run(
+        this.api.updateDepartmentOption(this.department._id, option._id, { isActive }),
+        isActive ? `${option.name} can be chosen again.` : `${option.name} switched off for new choices.`,
+      );
+    });
   }
 
   private run(
@@ -404,12 +410,14 @@ export class Departments implements OnInit {
 
   toggle(department: IDepartment): void {
     const next = !(department.isActive ?? true);
-    this.api.updateDepartment(department._id, { isActive: next }).subscribe({
-      next: () => {
-        this.toast.success(next ? 'Department enabled.' : 'Department disabled.');
-        this.load();
-      },
-      error: () => this.toast.error('Could not update department status.'),
+    confirmFirst(this.dialog, switchConfirm('department', department.name, next)).subscribe(() => {
+      this.api.updateDepartment(department._id, { isActive: next }).subscribe({
+        next: () => {
+          this.toast.success(next ? 'Department enabled.' : 'Department disabled.');
+          this.load();
+        },
+        error: () => this.toast.error('Could not update department status.'),
+      });
     });
   }
 }

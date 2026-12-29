@@ -99,7 +99,7 @@
                   {{ lecturer.isActive === false ? 'Deactivated' : 'Active' }}
                 </span>
               </td>
-              <td>{{ lecturer.createdAt ? (lecturer.createdAt | date: 'dd/MM/yyyy') : '—' }}</td>
+              <td data-label="Joined">{{ lecturer.createdAt ? (lecturer.createdAt | date: 'dd/MM/yyyy') : '—' }}</td>
             </tr>
           }
         </tbody>

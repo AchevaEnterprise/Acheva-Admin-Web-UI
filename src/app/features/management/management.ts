@@ -11,7 +11,7 @@ import {
 } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
+import { confirmFirst, ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { INewHolderData, INewHolderResult, NewHolderDialog } from '../../shared/new-holder-dialog';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { holderName } from '../../core/people';
@@ -370,12 +370,14 @@ export class Management {
   }
 
   revoke(invite: IManagementInviteRow): void {
-    this.api.revokeManagementInvite(invite._id).subscribe({
-      next: () => {
-        this.toast.success('Invite withdrawn.');
-        this.load();
-      },
-      error: (err) => this.toast.error(messageOf(err, 'The invite could not be withdrawn.')),
+    confirmFirst(this.dialog, { title: 'Withdraw this invite?', message: 'The link stops working. You can send a new invite later.', confirmLabel: 'Withdraw', destructive: true }).subscribe(() => {
+      this.api.revokeManagementInvite(invite._id).subscribe({
+        next: () => {
+          this.toast.success('Invite withdrawn.');
+          this.load();
+        },
+        error: (err) => this.toast.error(messageOf(err, 'The invite could not be withdrawn.')),
+      });
     });
   }
 

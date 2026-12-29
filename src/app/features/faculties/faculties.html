@@ -5,7 +5,7 @@
       Faculties group the departments of an institution.
     </p>
   </div>
-  <button type="button" class="adm-btn" (click)="create()">＋ Create Faculty</button>
+  <button type="button" class="adm-btn adm-btn--fab" (click)="create()"><span class="material-icons adm-mi" aria-hidden="true">add</span>Create Faculty</button>
 </div>
 
 <section class="adm-card">
@@ -37,7 +37,7 @@
         @for (faculty of faculties(); track faculty._id) {
           <tr>
             <td class="fw-500">{{ faculty.name }}</td>
-            <td>{{ faculty.code || '—' }}</td>
+            <td data-label="Code">{{ faculty.code || '—' }}</td>
             <td>
               <span
                 class="adm-chip"
@@ -48,7 +48,7 @@
               </span>
             </td>
             <td>
-              <button type="button" class="adm-icon-btn" aria-label="Edit faculty" (click)="edit(faculty)">✏️</button>
+              <button type="button" class="adm-icon-btn" aria-label="Edit faculty" (click)="edit(faculty)"><span class="material-icons adm-mi" aria-hidden="true">edit</span></button>
               <button
                 type="button"
                 class="adm-toggle"
