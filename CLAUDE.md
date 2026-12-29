@@ -260,6 +260,26 @@ page:
 - `ToastService` exposes `success(message)` / `error(message)` only.
 - Shared primitives are flat files: `shared/skeleton.ts`, `shared/confirm-dialog.ts`.
 
+## Live updates (the user, 2026-12-29)
+
+Whatever is created, changed or deleted shows at once on the page that is
+open, and on the badges and the bell, with no reload.
+
+- `core/live-data.ts` + `core/interceptors/live.interceptor.ts`: every save
+  that goes through is announced, and each open page reads its own data
+  again. Coming back to the tab does the same, at most every 10 seconds.
+- **A new page calls `keepFresh(() => this.load(true))` in its constructor.**
+  Its quiet load shows no skeleton and no error message, and leaves what is
+  on screen when it fails. The newest request wins: cancel the one before.
+- **Don't call `load()` after a save.** The announcement does it, and only
+  after the server said yes: nothing is guessed on screen.
+- **A form being filled in is never written over**: a quiet load leaves a
+  dirty form alone, and marks it pristine once what was sent is saved.
+- A write that changes nothing a page shows (a check made while typing, a read
+  mark) belongs in the interceptor's skip list. A dry run is skipped already.
+- Nothing is stored, so sign-out and changing school have nothing to clear.
+- It is a hand-kept copy per portal. **Change one, change all.**
+
 ## Security: what may be typed, and encrypted bodies (2026-12-13)
 
 The rules are in the root `CLAUDE.md` ("Security hardening").

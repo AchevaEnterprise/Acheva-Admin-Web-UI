@@ -6,6 +6,7 @@ import { finalize, switchMap } from 'rxjs';
 
 import { formatDay } from '../../../core/day-first-date';
 import { formatNaira } from '../../../core/naira';
+import { keepFresh } from '../../../core/live-data';
 import { ToastService } from '../../../core/services/toast.service';
 import { Pager } from '../../../shared/pager';
 import { Skeleton } from '../../../shared/skeleton';
@@ -299,6 +300,10 @@ export class BillingCountsPanel {
     ),
   );
 
+  constructor() {
+    keepFresh(() => this.loadStudents(true));
+  }
+
   countNow(): void {
     if (this.counting()) return;
     this.counting.set(true);
@@ -360,11 +365,13 @@ export class BillingCountsPanel {
     this.loadStudents();
   }
 
-  loadStudents(): void {
+  loadStudents(quiet = false): void {
     const row = this.open();
     if (!row) return;
-    this.students.set(null);
-    this.studentsFailed.set(null);
+    if (!quiet) {
+      this.students.set(null);
+      this.studentsFailed.set(null);
+    }
     const paid = this.paid();
     const request = ++this.request;
     this.api
@@ -376,10 +383,14 @@ export class BillingCountsPanel {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          if (request === this.request) this.students.set(page);
+          if (request !== this.request) return;
+          this.studentsFailed.set(null);
+          this.students.set(page);
         },
         error: (err: unknown) => {
-          if (request === this.request) this.studentsFailed.set(messageOf(err, 'Please try again.'));
+          // A failed quiet reload leaves the list on screen.
+          if (request !== this.request || (quiet && this.students())) return;
+          this.studentsFailed.set(messageOf(err, 'Please try again.'));
         },
       });
   }

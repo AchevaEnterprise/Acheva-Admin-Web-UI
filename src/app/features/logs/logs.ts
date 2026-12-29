@@ -12,7 +12,7 @@ import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import {
   IAdminProfile,
   ISchool,
@@ -26,6 +26,7 @@ import {
 } from '../../core/models/admin.model';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { personName } from '../../core/people';
 import { Pager } from '../../shared/pager';
@@ -82,6 +83,11 @@ export class Logs implements OnInit {
   readonly query = signal<ITicketQuery>({ page: 1, limit: PAGE_SIZE, status: 'OPEN' });
 
   private readonly search$ = new Subject<string>();
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
 
   ngOnInit(): void {
     this.search$
@@ -147,18 +153,28 @@ export class Logs implements OnInit {
     this.load();
   }
 
-  private load(): void {
-    this.loading.set(true);
-    this.api.ticketSummary().subscribe({ next: (resp) => this.summary.set(resp.data) });
-    this.api
-      .tickets(this.query())
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (resp) => {
-          this.rows.set(resp.data?.data ?? []);
-          this.total.set(resp.data?.total ?? 0);
-        },
-        error: (err) => this.toast.error(err?.error?.message ?? 'Could not load tickets.'),
-      });
+  private load(quiet = false): void {
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = new Subscription();
+    this.request.add(
+      this.api
+        .tickets(this.query())
+        .pipe(finalize(() => this.loading.set(false)))
+        .subscribe({
+          next: (resp) => {
+            this.rows.set(resp.data?.data ?? []);
+            this.total.set(resp.data?.total ?? 0);
+          },
+          error: (err) => {
+            if (loud) this.toast.error(err?.error?.message ?? 'Could not load tickets.');
+          },
+        }),
+    );
+    this.request.add(
+      this.api.ticketSummary().subscribe({ next: (resp) => this.summary.set(resp.data) }),
+    );
   }
 }

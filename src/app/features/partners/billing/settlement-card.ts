@@ -5,6 +5,7 @@ import { filter, finalize, switchMap } from 'rxjs';
 
 import { IBank } from '../../../core/models/admin.model';
 import { AdminApiService } from '../../../core/services/admin-api.service';
+import { keepFresh } from '../../../core/live-data';
 import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../../shared/confirm-dialog';
 import { Skeleton } from '../../../shared/skeleton';
@@ -114,18 +115,29 @@ export class PartnerSettlementCard {
   readonly when = dayTime;
 
   constructor() {
-    this.api
-      .settlement()
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (settlement) => this.settlement.set(settlement),
-        error: (err: unknown) => this.failed.set(messageOf(err, "Acheva's settlement account could not be loaded.")),
-      });
+    this.load();
+    keepFresh(() => this.load());
     // Only to name the bank: a failed list leaves its code on screen.
     this.admin
       .banks()
       .pipe(takeUntilDestroyed())
       .subscribe({ next: (resp) => this.banks.set(resp.data ?? []), error: () => this.banks.set([]) });
+  }
+
+  private load(): void {
+    this.api
+      .settlement()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (settlement) => {
+          this.failed.set(null);
+          this.settlement.set(settlement);
+        },
+        // Once it has loaded, a failed reload leaves it on screen.
+        error: (err: unknown) => {
+          if (!this.loaded()) this.failed.set(messageOf(err, "Acheva's settlement account could not be loaded."));
+        },
+      });
   }
 
   bankName(account: ISettlementAccount): string {

@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, map, Subscription } from 'rxjs';
 
 import { formatNaira } from '../../../core/naira';
+import { keepFresh } from '../../../core/live-data';
 import { ToastService } from '../../../core/services/toast.service';
 import { Skeleton } from '../../../shared/skeleton';
 import { dayTime, messageOf } from '../partner-rules';
@@ -261,6 +262,7 @@ export class PartnerBilling {
   );
 
   constructor() {
+    keepFresh(() => this.load(true));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const id = params.get('id');
       this.partner.set(null);
@@ -272,10 +274,10 @@ export class PartnerBilling {
     this.destroyRef.onDestroy(() => this.request?.unsubscribe());
   }
 
-  load(): void {
+  load(quiet = false): void {
     const id = this.partnerId();
     this.request?.unsubscribe();
-    this.failed.set(null);
+    if (!quiet) this.failed.set(null);
     if (!id) {
       this.failed.set('This partner could not be found.');
       return;
@@ -285,10 +287,13 @@ export class PartnerBilling {
       overview: this.api.overview(id),
     }).subscribe({
       next: ({ partner, overview }) => {
+        this.failed.set(null);
         this.partner.set(partner);
         this.overview.set(overview);
       },
       error: (err: unknown) => {
+        // A failed quiet reload leaves the figures on screen.
+        if (quiet && this.overview()) return;
         const status = (err as { status?: unknown } | null)?.status;
         // Acheva's own universities are billed nobody per student: its partner has no billing.
         this.failed.set(

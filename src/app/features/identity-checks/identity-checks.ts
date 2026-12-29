@@ -7,8 +7,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
+import { keepFresh } from '../../core/live-data';
 import { IIdentityCheckRow, IdentityCheckStatus } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { SkeletonTable } from '../../shared/skeleton';
@@ -137,7 +138,10 @@ export class IdentityChecks {
   readonly why = whyHere;
   readonly when = dayTime;
 
+  private request?: Subscription;
+
   constructor() {
+    keepFresh(() => this.load(true));
     // The tab lives in the address, so Back from a check returns to it.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const wanted = params.get('status') ?? 'PENDING_REVIEW';
@@ -168,10 +172,13 @@ export class IdentityChecks {
     }
   }
 
-  private load(): void {
-    this.loading.set(true);
-    if (this.status() === 'PENDING_REVIEW') this.waiting.refresh();
-    this.api
+  private load(quiet = false): void {
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    if (!quiet && this.status() === 'PENDING_REVIEW') this.waiting.refresh();
+    this.request = this.api
       .identityChecks(this.status())
       .pipe(
         finalize(() => this.loading.set(false)),
@@ -179,7 +186,9 @@ export class IdentityChecks {
       )
       .subscribe({
         next: (resp) => this.rows.set(resp.data ?? []),
-        error: () => this.rows.set([]),
+        error: () => {
+          if (loud) this.rows.set([]);
+        },
       });
   }
 }

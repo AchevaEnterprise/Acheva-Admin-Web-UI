@@ -87,9 +87,11 @@ export class PartnerBillingSummary {
 
   private load(id: string): void {
     this.request?.unsubscribe();
-    this.failed.set(false);
     this.request = this.api.overview(id).subscribe({
-      next: (overview) => this.overview.set(overview),
+      next: (overview) => {
+        this.failed.set(false);
+        this.overview.set(overview);
+      },
       error: () => this.failed.set(true),
     });
   }

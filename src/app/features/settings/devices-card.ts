@@ -2,9 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
-import { filter, finalize, Observable, switchMap } from 'rxjs';
+import { filter, finalize, Observable, Subscription, switchMap } from 'rxjs';
 import { IAccountDevice } from '../../core/security/device-sign-in';
 import { DevicesService } from '../../core/services/devices.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Skeleton } from '../../shared/skeleton';
@@ -128,19 +129,30 @@ export class DevicesCard {
   readonly day = (value: string) => dayFirst(value, false);
   readonly when = (value: string) => dayFirst(value, true);
 
+  private request?: Subscription;
+
   constructor() {
+    keepFresh(() => this.load(true));
     this.load();
   }
 
-  load(): void {
-    this.failed.set(false);
-    this.devices.set(null);
-    this.devicesApi
+  load(quiet = false): void {
+    const loud = !quiet || this.devices() === null;
+    this.request?.unsubscribe();
+    if (loud) {
+      this.failed.set(false);
+      this.devices.set(null);
+    }
+    this.request = this.devicesApi
       .list()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (rows) => this.devices.set(rows),
+        next: (rows) => {
+          this.failed.set(false);
+          this.devices.set(rows);
+        },
         error: () => {
+          if (!loud) return;
           this.devices.set([]);
           this.failed.set(true);
         },

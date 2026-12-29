@@ -2,6 +2,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
 import {
   ICreatedManagementInvite,
   IManagementAccountRow,
@@ -10,6 +11,7 @@ import {
   ManagementOffice,
 } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { confirmFirst, ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { INewHolderData, INewHolderResult, NewHolderDialog } from '../../shared/new-holder-dialog';
@@ -245,7 +247,10 @@ export class Management {
 
   readonly active = computed(() => this.accounts().filter((account) => account.isActive));
 
+  private request?: Subscription;
+
   constructor() {
+    keepFresh(() => this.load(true));
     this.api.schools().subscribe({
       next: (resp) => {
         const schools = resp.data ?? [];
@@ -302,7 +307,6 @@ export class Management {
         this.api.recordNewManagementHolder(account._id, result.note).subscribe({
           next: () => {
             this.toast.success('New DVC (Acad) recorded. Their next sign-in asks for their details.');
-            this.load();
           },
           error: (err) => this.toast.error(messageOf(err, 'Could not record the new DVC (Acad).')),
         });
@@ -333,7 +337,6 @@ export class Management {
           this.sending.set(false);
           this.created.set(resp.data);
           this.setEmail(office, '');
-          this.load();
         },
         error: (err) => {
           this.sending.set(false);
@@ -362,7 +365,6 @@ export class Management {
         this.api.setManagementActive(account._id, active).subscribe({
           next: () => {
             this.toast.success(active ? 'Reactivated.' : 'Deactivated.');
-            this.load();
           },
           error: (err) => this.toast.error(messageOf(err, 'That did not go through.')),
         });
@@ -374,7 +376,6 @@ export class Management {
       this.api.revokeManagementInvite(invite._id).subscribe({
         next: () => {
           this.toast.success('Invite withdrawn.');
-          this.load();
         },
         error: (err) => this.toast.error(messageOf(err, 'The invite could not be withdrawn.')),
       });
@@ -395,19 +396,23 @@ export class Management {
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   }
 
-  private load(): void {
+  private load(quiet = false): void {
     if (!this.school()) return;
-    this.loading.set(true);
-    this.api.managementAccounts(this.school()).subscribe({
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api.managementAccounts(this.school()).subscribe({
       next: (resp) => {
         this.accounts.set(resp.data?.accounts ?? []);
         this.invites.set(resp.data?.invites ?? []);
         this.loading.set(false);
       },
       error: () => {
+        this.loading.set(false);
+        if (!loud) return;
         this.accounts.set([]);
         this.invites.set([]);
-        this.loading.set(false);
       },
     });
   }

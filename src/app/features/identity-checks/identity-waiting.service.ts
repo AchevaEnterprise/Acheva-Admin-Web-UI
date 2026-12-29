@@ -1,7 +1,8 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { interval, startWith, switchMap } from 'rxjs';
+import { catchError, interval, merge, of, startWith, switchMap } from 'rxjs';
 
+import { LiveData } from '../../core/live-data';
 import { AdminApiService } from '../../core/services/admin-api.service';
 
 /** How often the menu badge asks how many IDs wait on Acheva. */
@@ -9,12 +10,13 @@ const POLL_MS = 60_000;
 
 /**
  * The ID checks badge (2026-12-21): how many students and alumni wait on an
- * Acheva admin to look at their ID photos. Polled like the bell; the pages
- * call `refresh()` after a decision so the count drops at once.
+ * Acheva admin to look at their ID photos. Polled like the bell, and read
+ * again after every save so the count drops at once.
  */
 @Injectable({ providedIn: 'root' })
 export class IdentityWaitingService {
   private readonly api = inject(AdminApiService);
+  private readonly live = inject(LiveData);
   private started = false;
 
   readonly count = signal(0);
@@ -25,13 +27,16 @@ export class IdentityWaitingService {
     if (this.started) return;
     this.started = true;
     destroyRef.onDestroy(() => (this.started = false));
-    interval(POLL_MS)
+    merge(interval(POLL_MS), this.live.refresh$)
       .pipe(
         startWith(0),
-        switchMap(() => this.api.identityChecksWaiting()),
+        // Caught inside, so one failed poll never ends the polling.
+        switchMap(() => this.api.identityChecksWaiting().pipe(catchError(() => of(null)))),
         takeUntilDestroyed(destroyRef),
       )
-      .subscribe({ next: (resp) => this.count.set(resp.data?.count ?? 0), error: () => undefined });
+      .subscribe((resp) => {
+        if (resp) this.count.set(resp.data?.count ?? 0);
+      });
   }
 
   refresh(): void {

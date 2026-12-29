@@ -14,7 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import {
   IAdminProfile,
   ISchool,
@@ -24,6 +24,7 @@ import {
 } from '../../core/models/admin.model';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { personName } from '../../core/people';
 import { Skeleton } from '../../shared/skeleton';
@@ -183,6 +184,11 @@ export class TicketDetail implements OnInit {
   readonly trail = computed(() => this.ticket()?.events ?? []);
 
   private id = '';
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
 
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
@@ -193,14 +199,19 @@ export class TicketDetail implements OnInit {
     this.api.admins().subscribe({ next: (resp) => this.admins.set(resp.data ?? []) });
   }
 
-  private load(): void {
-    this.loading.set(true);
-    this.api
+  private load(quiet = false): void {
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .ticket(this.id)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (resp) => this.ticket.set(resp.data),
-        error: (err) => this.toast.error(messageOf(err, 'Could not load the ticket.')),
+        error: (err) => {
+          if (loud) this.toast.error(messageOf(err, 'Could not load the ticket.'));
+        },
       });
   }
 

@@ -4,9 +4,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged, finalize, switchMap, tap } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import { WIDE_DIALOG } from '../../core/dialog';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { PhoneFilters } from '../../shared/phone-filters';
 import { SkeletonTable } from '../../shared/skeleton';
@@ -171,21 +172,34 @@ export class Partners {
   readonly loading = signal(true);
   readonly date = day;
 
-  private readonly query$ = new Subject<{ search: string; status: PartnerStatus | '' }>();
+  private readonly query$ = new Subject<{
+    search: string;
+    status: PartnerStatus | '';
+    quiet: boolean;
+  }>();
   private readonly search$ = new Subject<string>();
 
   constructor() {
     // The newest query wins: a slow answer to an older search never replaces it.
     this.query$
       .pipe(
-        tap(() => this.loading.set(true)),
-        switchMap((query) => this.api.list(query).pipe(finalize(() => this.loading.set(false)))),
+        switchMap(({ search, status, quiet }) => {
+          // A quiet reload that overtakes the first load still shows as loading.
+          const loud = !quiet || this.loading();
+          this.loading.set(loud);
+          return this.api.list({ search, status }).pipe(
+            map((resp) => resp.data ?? []),
+            // Caught inside, so one failed read never ends the search.
+            catchError(() => of(loud ? [] : this.rows())),
+          );
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({
-        next: (resp) => this.rows.set(resp.data ?? []),
-        error: () => this.rows.set([]),
+      .subscribe((rows) => {
+        this.rows.set(rows);
+        this.loading.set(false);
       });
+    keepFresh(() => this.load(this.search(), this.status(), true));
     this.search$
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((search) => this.load(search, this.status()));
@@ -222,7 +236,7 @@ export class Partners {
       });
   }
 
-  private load(search: string, status: PartnerStatus | ''): void {
-    this.query$.next({ search, status });
+  private load(search: string, status: PartnerStatus | '', quiet = false): void {
+    this.query$.next({ search, status, quiet });
   }
 }

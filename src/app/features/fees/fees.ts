@@ -12,13 +12,14 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 import { formatNaira, toKobo } from '../../core/naira';
 import { nairaInputValue } from '../../core/money-input';
 import { MoneyInputDirective } from '../../shared/money-input.directive';
 import { IPlatformSettings } from '../../core/models/admin.model';
 import { PlatformSettingsService } from '../../core/services/platform-settings.service';
+import { keepFresh, sameValues } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 
 /**
@@ -84,6 +85,12 @@ export class Fees implements OnInit {
     () => !this.saving() && !this.duesExample().swallowsCharge,
   );
 
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
+
   ngOnInit(): void {
     this.form.valueChanges.subscribe((value) => {
       this.duesFee.set(value.duesPlatformFeeNaira ?? '');
@@ -92,20 +99,28 @@ export class Fees implements OnInit {
     this.load();
   }
 
-  private load(): void {
-    this.api
+  private load(quiet = false): void {
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .current()
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (resp) => {
           const settings = resp.data;
           this.current.set(settings);
+          // A fee being typed is not written over by a quiet reload.
+          if (quiet && this.form.dirty) return;
+          this.form.markAsPristine();
           this.form.patchValue({
             // A fee of nothing still reads "0", not an empty box.
             duesPlatformFeeNaira: nairaInputValue(settings.duesPlatformFeeKobo) || '0',
           });
         },
-        error: () => this.toast.error('Could not load the fee settings.'),
+        error: () => {
+          if (loud) this.toast.error('Could not load the fee settings.');
+        },
       });
   }
 
@@ -122,6 +137,7 @@ export class Fees implements OnInit {
       .subscribe({
         next: (resp) => {
           this.current.set(resp.data);
+          if (sameValues(this.form.getRawValue(), raw)) this.form.markAsPristine();
           this.toast.success('Fees updated. New payments use these figures.');
         },
         error: (err) =>

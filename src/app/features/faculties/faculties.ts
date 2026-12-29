@@ -18,9 +18,10 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { IFaculty, ISchool } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { SkeletonTable } from '../../shared/skeleton';
 import { confirmFirst, switchConfirm } from '../../shared/confirm-dialog';
@@ -140,6 +141,11 @@ export class Faculties implements OnInit {
   schools = signal<ISchool[]>([]);
   selectedSchoolId = signal<string>('');
   faculties = signal<IFaculty[]>([]);
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
 
   ngOnInit(): void {
     this.api.schools().subscribe({
@@ -159,16 +165,21 @@ export class Faculties implements OnInit {
     this.load();
   }
 
-  load(): void {
+  load(quiet = false): void {
     const schoolId = this.selectedSchoolId();
     if (!schoolId) return;
-    this.loading.set(true);
-    this.api
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .faculties(schoolId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (resp) => this.faculties.set(resp.data ?? []),
-        error: () => this.toast.error('Could not load faculties.'),
+        error: () => {
+          if (loud) this.toast.error('Could not load faculties.');
+        },
       });
   }
 
@@ -190,9 +201,8 @@ export class Faculties implements OnInit {
           next: () => {
             this.toast.success('Faculty created.');
             if (result.schoolId !== this.selectedSchoolId()) {
-              this.selectedSchoolId.set(result.schoolId);
+              this.onSchoolChange(result.schoolId);
             }
-            this.load();
           },
           error: (err) =>
             this.toast.error(err?.error?.message ?? 'Could not create faculty.'),
@@ -211,7 +221,6 @@ export class Faculties implements OnInit {
         this.api.updateFaculty(faculty._id, result).subscribe({
           next: () => {
             this.toast.success('Faculty updated.');
-            this.load();
           },
           error: (err) =>
             this.toast.error(err?.error?.message ?? 'Could not update faculty.'),
@@ -225,7 +234,6 @@ export class Faculties implements OnInit {
       this.api.updateFaculty(faculty._id, { isActive: next }).subscribe({
         next: () => {
           this.toast.success(next ? 'Faculty enabled.' : 'Faculty disabled.');
-          this.load();
         },
         error: () => this.toast.error('Could not update faculty status.'),
       });

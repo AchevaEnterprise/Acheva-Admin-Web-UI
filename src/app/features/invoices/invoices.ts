@@ -17,6 +17,7 @@ import {
   InvoiceStatusFilter,
 } from '../../core/models/invoice.model';
 import { formatNaira } from '../../core/naira';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { Pager } from '../../shared/pager';
 import { Skeleton, SkeletonTable } from '../../shared/skeleton';
@@ -97,6 +98,10 @@ export class Invoices {
   private request?: Subscription;
 
   constructor() {
+    keepFresh(() => {
+      this.load(true);
+      this.loadSettings();
+    });
     // The filters live in the address, so Back from an invoice returns to them.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const status = params.get('status') ?? 'all';
@@ -151,10 +156,12 @@ export class Invoices {
     void this.router.navigate(['/invoices', row.id]);
   }
 
-  load(): void {
+  load(quiet = false): void {
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
     this.request?.unsubscribe();
-    this.loading.set(true);
-    this.failed.set(null);
+    this.loading.set(loud);
+    if (loud) this.failed.set(null);
     this.request = this.api
       .list({
         status: this.status(),
@@ -165,15 +172,17 @@ export class Invoices {
       })
       .subscribe({
         next: (page) => {
+          this.failed.set(null);
           this.page.set(page);
           this.loading.set(false);
         },
         error: (err: unknown) => {
           this.loading.set(false);
+          if (!loud) return;
           this.failed.set(messageOf(err, 'The invoices could not be loaded. Please try again.'));
         },
       });
-    this.waiting.refresh();
+    if (!quiet) this.waiting.refresh();
   }
 
   private loadSettings(): void {
@@ -203,18 +212,12 @@ export class Invoices {
   }
 
   issueNow(): void {
-    this.dialog
-      .open<IssueNowDialog, IIssueNowData, boolean>(IssueNowDialog, {
-        data: { partners: this.partners(), partnerId: this.partner() },
-        autoFocus: 'first-tabbable',
-        width: '520px',
-        maxWidth: '96vw',
-      })
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((issued) => {
-        if (issued) this.load();
-      });
+    this.dialog.open<IssueNowDialog, IIssueNowData, boolean>(IssueNowDialog, {
+      data: { partners: this.partners(), partnerId: this.partner() },
+      autoFocus: 'first-tabbable',
+      width: '520px',
+      maxWidth: '96vw',
+    });
   }
 
   emptyLine(): string {

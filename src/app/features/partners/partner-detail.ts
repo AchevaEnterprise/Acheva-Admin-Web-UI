@@ -7,6 +7,7 @@ import { finalize, Observable, Subscription } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { IAPIResponse } from '../../core/models/api-response.model';
 import { WIDE_DIALOG } from '../../core/dialog';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { confirmFirst, ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Skeleton } from '../../shared/skeleton';
@@ -360,6 +361,7 @@ export class PartnerDetail {
   readonly domains = domainList;
 
   constructor() {
+    keepFresh(() => this.reload());
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const id = params.get('id');
       this.partner.set(null);
@@ -490,8 +492,9 @@ export class PartnerDetail {
   }
 
   private load(id: string, quiet = false): void {
+    const loud = !quiet || this.loading();
     this.request?.unsubscribe();
-    if (!quiet) this.loading.set(true);
+    this.loading.set(loud);
     this.request = this.api
       .detail(id)
       .pipe(finalize(() => this.loading.set(false)))
@@ -500,9 +503,9 @@ export class PartnerDetail {
           this.partner.set(resp.data);
           if (quiet) this.version.update((n) => n + 1);
         },
-        error: (err: unknown) => {
-          if (!quiet) this.partner.set(null);
-          else this.toast.error(messageOf(err, 'The partner could not be reloaded.'));
+        error: () => {
+          // A failed reload leaves the partner on screen.
+          if (loud) this.partner.set(null);
         },
       });
   }

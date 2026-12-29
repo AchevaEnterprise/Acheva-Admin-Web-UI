@@ -7,7 +7,8 @@ import {
   signal,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
+import { keepFresh } from '../../core/live-data';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ISchool, ISchoolPayload } from '../../core/models/admin.model';
@@ -71,18 +72,29 @@ export class Schools implements OnInit {
     );
   });
 
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
+
   ngOnInit(): void {
     this.load();
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.api
+  load(quiet = false): void {
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .schoolsWithCounts()
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (resp) => this.schools.set(resp.data ?? []),
-        error: () => this.toast.error('Could not load schools.'),
+        error: () => {
+          if (loud) this.toast.error('Could not load schools.');
+        },
       });
   }
 
@@ -99,7 +111,6 @@ export class Schools implements OnInit {
         this.api.createSchool(result).subscribe({
           next: () => {
             this.toast.success('School created.');
-            this.load();
           },
           error: (err) => this.toast.error(apiMessage(err, 'Could not create school.')),
         });
@@ -115,7 +126,6 @@ export class Schools implements OnInit {
         this.api.updateSchool(school._id, result).subscribe({
           next: () => {
             this.toast.success('School updated.');
-            this.load();
           },
           error: (err) => this.toast.error(apiMessage(err, 'Could not update school.')),
         });
@@ -128,7 +138,6 @@ export class Schools implements OnInit {
       this.api.updateSchool(school._id, { isActive: next }).subscribe({
         next: () => {
           this.toast.success(next ? 'School enabled.' : 'School disabled.');
-          this.load();
         },
         error: () => this.toast.error('Could not update school status.'),
       });

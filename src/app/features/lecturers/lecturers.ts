@@ -12,7 +12,7 @@ import {
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import {
   AccountStatusFilter,
   IDirectoryLecturer,
@@ -21,6 +21,7 @@ import {
 } from '../../core/models/admin.model';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import {
   ROLE_LABELS,
@@ -144,7 +145,7 @@ const PAGE_SIZE = 20;
         >
           {{ active() ? 'Deactivate account' : 'Reactivate account' }}
         </button>
-        <button type="button" class="adm-btn" (click)="ref.close(changed)">Done</button>
+        <button type="button" class="adm-btn" (click)="ref.close()">Done</button>
       </div>
     </div>
   `,
@@ -174,7 +175,6 @@ export class LecturerDialog {
   readonly cohort = advisorCohort(this.lecturer);
   readonly active = signal(this.lecturer.isActive !== false);
   readonly saving = signal(false);
-  changed = false;
 
   /** A new Head or Dean has taken office (2026-12-08). */
   recordNewHolder(): void {
@@ -200,7 +200,6 @@ export class LecturerDialog {
           .subscribe({
             next: (resp) => {
               if (resp.data) this.row.set({ ...row, ...resp.data });
-              this.changed = true;
               this.toast.success('New holder recorded. Their next sign-in asks for their details.');
             },
             error: (err) =>
@@ -237,7 +236,6 @@ export class LecturerDialog {
           .subscribe({
             next: () => {
               this.active.set(!deactivating);
-              this.changed = true;
               this.toast.success(deactivating ? 'Account deactivated.' : 'Account reactivated.');
             },
             error: (err) =>
@@ -296,6 +294,11 @@ export class Lecturers implements OnInit {
   readonly query = signal<ILecturerQuery>({ page: 1, limit: PAGE_SIZE });
 
   private readonly search$ = new Subject<string>();
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
 
   ngOnInit(): void {
     this.search$
@@ -326,12 +329,7 @@ export class Lecturers implements OnInit {
   }
 
   open(lecturer: IDirectoryLecturer): void {
-    this.dialog
-      .open(LecturerDialog, { ...WIDE_DIALOG, data: lecturer })
-      .afterClosed()
-      .subscribe((changed: boolean) => {
-        if (changed) this.load();
-      });
+    this.dialog.open(LecturerDialog, { ...WIDE_DIALOG, data: lecturer });
   }
 
   /** Any filter change starts again from the first page. */
@@ -340,9 +338,12 @@ export class Lecturers implements OnInit {
     this.load();
   }
 
-  private load(): void {
-    this.loading.set(true);
-    this.api
+  private load(quiet = false): void {
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .lecturers(this.query())
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -350,7 +351,9 @@ export class Lecturers implements OnInit {
           this.rows.set(resp.data?.data ?? []);
           this.total.set(resp.data?.total ?? 0);
         },
-        error: (err) => this.toast.error(err?.error?.message ?? 'Could not load lecturers.'),
+        error: (err) => {
+          if (loud) this.toast.error(err?.error?.message ?? 'Could not load lecturers.');
+        },
       });
   }
 }

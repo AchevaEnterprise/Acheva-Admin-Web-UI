@@ -11,13 +11,14 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { SEMESTERS, SESSIONS } from '../../core/constants';
 import { ISchool, ISchoolSettings } from '../../core/models/admin.model';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh, sameValues } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { DevicesCard } from './devices-card';
@@ -58,6 +59,12 @@ export class Settings implements OnInit {
     }),
   });
 
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
+
   ngOnInit(): void {
     this.api.schools().subscribe({
       next: (resp) => {
@@ -76,10 +83,15 @@ export class Settings implements OnInit {
     this.load();
   }
 
-  load(): void {
-    this.api.settings(this.selectedSchoolId()).subscribe({
+  load(quiet = false): void {
+    if (!this.selectedSchoolId()) return;
+    this.request?.unsubscribe();
+    this.request = this.api.settings(this.selectedSchoolId()).subscribe({
       next: (resp) => {
         this.current.set(resp.data);
+        // A form being filled in is not written over by a quiet reload.
+        if (quiet && this.form.dirty) return;
+        this.form.markAsPristine();
         if (resp.data) {
           this.form.patchValue({
             activeSession: resp.data.activeSession,
@@ -92,6 +104,7 @@ export class Settings implements OnInit {
 
   setSemester(semester: string): void {
     this.form.controls.activeSemester.setValue(semester);
+    this.form.markAsDirty();
   }
 
   /** Suggested next session, e.g. 2026/2027 → 2027/2028. */
@@ -144,7 +157,6 @@ export class Settings implements OnInit {
                   `${s.advisorsRemapped} advisors remapped · ` +
                   `${s.transfersApplied ?? 0} approved transfer(s) carried out.`,
               );
-              this.load();
             },
             error: (err) =>
               this.toast.error(err?.error?.message ?? 'Rollover failed.'),
@@ -159,12 +171,14 @@ export class Settings implements OnInit {
       return;
     }
     this.saving.set(true);
+    const sent = this.form.getRawValue();
     this.api
-      .updateSettings(this.selectedSchoolId(), this.form.getRawValue())
+      .updateSettings(this.selectedSchoolId(), sent)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (resp) => {
           this.current.set(resp.data);
+          if (sameValues(this.form.getRawValue(), sent)) this.form.markAsPristine();
           this.toast.success(
             `Active session set: ${resp.data.activeSession} · ${resp.data.activeSemester}`,
           );

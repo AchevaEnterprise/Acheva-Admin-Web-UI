@@ -7,6 +7,7 @@ import { formatDay } from '../../../core/day-first-date';
 import { invoiceChip, invoiceStatusText } from '../../../core/invoice-format';
 import { IInvoiceDetails, IInvoiceDetailsAnswer, IInvoiceListItem, IInvoicesPage } from '../../../core/models/invoice.model';
 import { formatNaira } from '../../../core/naira';
+import { keepFresh } from '../../../core/live-data';
 import { ToastService } from '../../../core/services/toast.service';
 import { Skeleton } from '../../../shared/skeleton';
 import { BillToDialog, IBillToDialogData } from '../../invoices/bill-to-dialog';
@@ -214,6 +215,10 @@ export class BillingInvoicesPanel {
   readonly statusText = invoiceStatusText;
 
   constructor() {
+    keepFresh(() => {
+      this.load(true);
+      this.loadDetails(true);
+    });
     // The first load waits for the partner's id, and a new partner starts afresh.
     effect(() => {
       this.partnerId();
@@ -233,28 +238,40 @@ export class BillingInvoicesPanel {
       .join(' · ');
   }
 
-  load(): void {
-    this.failed.set(null);
+  load(quiet = false): void {
+    if (!quiet) this.failed.set(null);
     const request = ++this.request;
     this.api
       .partnerList(this.partnerId(), { limit: SHOWN })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          if (request === this.request) this.page.set(page);
+          if (request !== this.request) return;
+          this.failed.set(null);
+          this.page.set(page);
         },
         error: (err: unknown) => {
-          if (request === this.request) this.failed.set(messageOf(err, 'Please try again.'));
+          // A failed quiet reload leaves the list on screen.
+          if (request !== this.request || (quiet && this.page())) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
         },
       });
   }
 
-  loadDetails(): void {
-    this.detailsFailed.set(false);
+  loadDetails(quiet = false): void {
+    if (!quiet) this.detailsFailed.set(false);
     this.api
       .details(this.partnerId())
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (answer) => this.details.set(answer), error: () => this.detailsFailed.set(true) });
+      .subscribe({
+        next: (answer) => {
+          this.detailsFailed.set(false);
+          this.details.set(answer);
+        },
+        error: () => {
+          if (!quiet || !this.details()) this.detailsFailed.set(true);
+        },
+      });
   }
 
   open(row: IInvoiceListItem): void {
@@ -281,17 +298,11 @@ export class BillingInvoicesPanel {
   }
 
   issueNow(): void {
-    this.dialog
-      .open<IssueNowDialog, IIssueNowData, boolean>(IssueNowDialog, {
-        data: { partners: [{ id: this.partnerId(), name: this.brand() }], partnerId: this.partnerId() },
-        autoFocus: 'first-tabbable',
-        width: '520px',
-        maxWidth: '96vw',
-      })
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((issued) => {
-        if (issued) this.load();
-      });
+    this.dialog.open<IssueNowDialog, IIssueNowData, boolean>(IssueNowDialog, {
+      data: { partners: [{ id: this.partnerId(), name: this.brand() }], partnerId: this.partnerId() },
+      autoFocus: 'first-tabbable',
+      width: '520px',
+      maxWidth: '96vw',
+    });
   }
 }
