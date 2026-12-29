@@ -6,6 +6,21 @@ import { ceilingProblem, messageOf, withoutFeature } from './partner-rules';
 import { ICatalogueFeature, IPartnerDetail } from './partners.model';
 import { PartnersApiService } from './partners-api.service';
 
+interface ITicks {
+  readonly allowed: ReadonlySet<string>;
+  readonly required: ReadonlySet<string>;
+}
+
+function saved(partner: IPartnerDetail): ITicks {
+  const keys = (on: 'allowed' | 'required') => new Set(partner.catalogue.filter((f) => f[on]).map((f) => f.key));
+  return { allowed: keys('allowed'), required: keys('required') };
+}
+
+/** Whether the ticks say anything other than what is saved. */
+function differs(partner: IPartnerDetail, ticks: ITicks): boolean {
+  return partner.catalogue.some((f) => f.allowed !== ticks.allowed.has(f.key) || f.required !== ticks.required.has(f.key));
+}
+
 /**
  * Acheva's ceiling for one partner: what it may switch on for its
  * universities ("May offer") and what it may not switch off ("Required").
@@ -118,19 +133,23 @@ export class PartnerFeatures {
   readonly partner = input.required<IPartnerDetail>();
   readonly changed = output<IPartnerDetail>();
 
-  /** The ticks as saved, reset whenever a new copy of the partner arrives. */
-  readonly allowed = linkedSignal(() => new Set(this.partner().catalogue.filter((f) => f.allowed).map((f) => f.key)));
-  readonly required = linkedSignal(() => new Set(this.partner().catalogue.filter((f) => f.required).map((f) => f.key)));
+  /**
+   * The ticks as saved. A new copy of the partner replaces them, except while
+   * the admin has ticks here that are not saved yet.
+   */
+  private readonly ticks = linkedSignal<IPartnerDetail, ITicks>({
+    source: this.partner,
+    computation: (partner, before) =>
+      before?.source.id === partner.id && differs(before.source, before.value) ? before.value : saved(partner),
+  });
+  readonly allowed = computed(() => this.ticks().allowed);
+  readonly required = computed(() => this.ticks().required);
   readonly followed = linkedSignal<IPartnerDetail, string | null>({ source: this.partner, computation: () => null });
   readonly busy = signal(false);
 
   readonly locked = computed(() => this.partner().isDefault || this.busy());
   readonly problem = computed(() => ceilingProblem(this.partner().catalogue, this.allowed(), this.required()));
-  readonly dirty = computed(() =>
-    this.partner().catalogue.some(
-      (feature) => feature.allowed !== this.allowed().has(feature.key) || feature.required !== this.required().has(feature.key),
-    ),
-  );
+  readonly dirty = computed(() => differs(this.partner(), this.ticks()));
 
   needsLine(feature: ICatalogueFeature): string {
     return feature.needs.map((group) => group.map((need) => need.label).join(' or ')).join(' and ');
@@ -151,8 +170,7 @@ export class PartnerFeatures {
       }
       this.followed.set(gone.length ? `Also taken away, because they need ${feature.label}: ${this.labels(gone)}.` : null);
     }
-    this.allowed.set(allowed);
-    this.required.set(required);
+    this.ticks.set({ allowed, required });
   }
 
   setRequired(feature: ICatalogueFeature, on: boolean): void {
@@ -169,13 +187,11 @@ export class PartnerFeatures {
       for (const key of gone) required.delete(key);
       this.followed.set(gone.length ? `No longer required either, because they need ${feature.label}: ${this.labels(gone)}.` : null);
     }
-    this.required.set(required);
+    this.ticks.set({ allowed: this.allowed(), required });
   }
 
   reset(): void {
-    const catalogue = this.partner().catalogue;
-    this.allowed.set(new Set(catalogue.filter((f) => f.allowed).map((f) => f.key)));
-    this.required.set(new Set(catalogue.filter((f) => f.required).map((f) => f.key)));
+    this.ticks.set(saved(this.partner()));
     this.followed.set(null);
   }
 
@@ -192,6 +208,7 @@ export class PartnerFeatures {
       .subscribe({
         next: (resp) => {
           this.toast.success('Features saved. The partner sees them at once.');
+          this.ticks.set(saved(resp.data));
           this.changed.emit(resp.data);
         },
         error: (err) => this.toast.error(messageOf(err, 'The features could not be saved.')),
