@@ -561,6 +561,7 @@ export interface IIdentityCheckRow {
   readonly method: 'AUTOMATIC' | 'ADMIN' | null;
   readonly decidedAt: string | null;
   readonly decisionReason: string | null;
+  readonly verificationSource?: 'ISSUER_VERIFICATION' | 'IN_PERSON_ORIGINAL' | null;
 }
 
 /** One photo the person sent. The text read from it is never kept. */

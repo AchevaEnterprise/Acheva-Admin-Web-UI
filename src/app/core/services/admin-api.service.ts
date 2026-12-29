@@ -679,7 +679,7 @@ export class AdminApiService {
 
   decideIdentityCheck(
     id: string,
-    body: { decision: 'APPROVE' | 'REJECT'; reason?: string },
+    body: { decision: 'APPROVE' | 'REJECT'; reason?: string; verificationSource?: 'ISSUER_VERIFICATION' | 'IN_PERSON_ORIGINAL' },
   ): Observable<IAPIResponse<IIdentityCheck>> {
     return this.http.patch<IAPIResponse<IIdentityCheck>>(
       `${this.base}/identity/admin/reviews/${id}`,
