@@ -827,6 +827,8 @@ body {
 .adm-chip-row {
   display: flex;
   flex-wrap: wrap;
+  // A chip keeps its own height beside a taller button.
+  align-items: center;
   gap: 4px;
 }
 
