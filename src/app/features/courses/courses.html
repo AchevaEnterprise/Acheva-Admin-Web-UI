@@ -180,9 +180,9 @@
               </td>
               <td data-label="Elective group">{{ row.electiveGroup || '—' }}</td>
               @if (departmentOptions().length > 0) {
-                <td data-label="Option">
+                <td data-label="Option" class="cur-option-cell">
                   <span class="cur-option">
-                    {{ row.optionNames?.length ? row.optionNames!.join(', ') : 'Every student' }}
+                    <span class="cur-option__name">{{ row.optionNames?.length ? row.optionNames!.join(', ') : 'Every student' }}</span>
                     <button
                       type="button"
                       class="adm-link-btn"
