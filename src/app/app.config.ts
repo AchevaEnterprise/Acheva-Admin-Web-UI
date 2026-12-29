@@ -19,7 +19,13 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideRouter(routes, withPreloading(PreloadAllModules)),
     provideHttpClient(
-      withInterceptors([errorInterceptor, authInterceptor, liveInterceptor, payloadInterceptor]),
+      withInterceptors([
+        // First, so a save or a refresh counts once, after any renewed session.
+        liveInterceptor,
+        errorInterceptor,
+        authInterceptor,
+        payloadInterceptor,
+      ]),
     ),
   ],
 };

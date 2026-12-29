@@ -268,6 +268,12 @@ open, and on the badges and the bell, with no reload.
 - `core/live-data.ts` + `core/interceptors/live.interceptor.ts`: every save
   that goes through is announced, and each open page reads its own data
   again. Coming back to the tab does the same, at most every 10 seconds.
+- Someone else's change arrives as `data:changed` on the message stream.
+  It carries nothing; the open page reads again, after a short random wait.
+- A refresh that fails is tried again. If a save made here would stay unseen,
+  one message says it was saved and the page needs a reload.
+- When the stream is refused with a 401, an ordinary request renews the
+  session (or signs out) and the stream connects again.
 - **A new page calls `keepFresh(() => this.load(true))` in its constructor.**
   Its quiet load shows no skeleton and no error message, and leaves what is
   on screen when it fails. The newest request wins: cancel the one before.

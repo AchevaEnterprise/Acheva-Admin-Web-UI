@@ -10,6 +10,7 @@ import {
 import { Observable, Subject, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { LiveData } from '../../core/live-data';
 import { AuthService } from '../../core/services/auth.service';
 import {
   IAPIResponse,
@@ -43,6 +44,7 @@ export class MessagingService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly liveData = inject(LiveData);
   private readonly baseUrl = `${environment.BASE_URL}/messaging`;
 
   /** Whether the live stream is currently connected — drives the UI dot. */
@@ -276,6 +278,11 @@ export class MessagingService {
         signal: controller.signal,
       });
 
+      // The sign-in behind the stream ran out while nothing else was asked for
+      // (2026-12-29). An ordinary request renews it, and the next try gets in;
+      // a session that has really ended signs out, as on any click.
+      if (response.status === 401) this.refreshUnread();
+
       if (!response.ok || !response.body) {
         throw new Error(`Stream refused with ${response.status}`);
       }
@@ -288,7 +295,10 @@ export class MessagingService {
       // Anything published before this moment was never delivered to this
       // tab — while the stream was down, or before it first opened. The badge
       // was counted at `start()`, so only a REconnect recounts it.
-      if (this.connections++ > 0) this.refreshUnread();
+      if (this.connections++ > 0) {
+        this.refreshUnread();
+        this.liveData.heard();
+      }
       this.resyncs.next();
 
       const reader = response.body.getReader();
@@ -400,6 +410,13 @@ export class MessagingService {
       // sends them, which is what arms the watchdog. Not chat.
       if ((type as string) === 'ping') {
         this.heartbeat = true;
+        return null;
+      }
+
+      // Someone changed something this person may have on screen (2026-12-29).
+      // It says no more than that; the open page asks for itself again.
+      if ((type as string) === 'data:changed') {
+        this.liveData.heard();
         return null;
       }
       // Self-describing body (`{ type, payload }`), or a bare payload beside
