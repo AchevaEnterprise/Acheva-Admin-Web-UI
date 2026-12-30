@@ -8,6 +8,7 @@ import { debounceTime } from 'rxjs';
 
 import { DAY_FIRST_DATES, dayOf } from '../../../core/day-first-date';
 import { formatNaira } from '../../../core/naira';
+import { keepFresh } from '../../../core/live-data';
 import { ToastService } from '../../../core/services/toast.service';
 import { Pager } from '../../../shared/pager';
 import { Skeleton } from '../../../shared/skeleton';
@@ -354,6 +355,7 @@ export class BillingPaymentsPanel {
   readonly when = dayTime;
 
   constructor() {
+    keepFresh(() => this.load(true));
     this.filters.valueChanges.pipe(debounceTime(250), takeUntilDestroyed()).subscribe(() => {
       this.pageNumber = 1;
       this.load();
@@ -383,20 +385,24 @@ export class BillingPaymentsPanel {
     };
   }
 
-  load(): void {
+  load(quiet = false): void {
     const query = this.query();
     this.filtered.set(Boolean(query.from || query.to || query.school || query.session || query.status || query.key));
-    this.failed.set(null);
+    if (!quiet) this.failed.set(null);
     const request = ++this.request;
     this.api
       .payments(this.partnerId(), query)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          if (request === this.request) this.page.set(page);
+          if (request !== this.request) return;
+          this.failed.set(null);
+          this.page.set(page);
         },
         error: (err: unknown) => {
-          if (request === this.request) this.failed.set(messageOf(err, 'Please try again.'));
+          // A failed quiet reload leaves the list on screen.
+          if (request !== this.request || (quiet && this.page())) return;
+          this.failed.set(messageOf(err, 'Please try again.'));
         },
       });
   }

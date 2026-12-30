@@ -207,7 +207,7 @@ export class PartnerActivity {
         const same = this.shown?.id === query.id && this.shown?.who === query.who;
         if (!same) this.events.set(null);
         this.shown = { id: query.id, who: query.who };
-        this.load(query.id, query.who);
+        this.load(query.id, query.who, same);
       });
     });
     inject(DestroyRef).onDestroy(() => {
@@ -267,17 +267,22 @@ export class PartnerActivity {
       });
   }
 
-  private load(id: string, who: Who): void {
+  private load(id: string, who: Who, quiet = false): void {
     this.request?.unsubscribe();
     this.more$?.unsubscribe();
     this.loadingMore.set(false);
-    this.failed.set(null);
+    if (!quiet) this.failed.set(null);
     this.request = this.api.activity(id, { actor: who === 'ALL' ? null : who, limit: PAGE }).subscribe({
       next: (resp) => {
+        this.failed.set(null);
+        // Nothing newer: the older events already opened stay on screen.
+        const newest = this.events()?.[0]?.id;
+        if (quiet && newest && newest === resp.data.events[0]?.id) return;
         this.events.set(resp.data.events);
         this.next.set(resp.data.next);
       },
       error: (err: unknown) => {
+        if (quiet && this.events()) return;
         this.events.set(null);
         this.failed.set(messageOf(err, 'Please try again.'));
       },

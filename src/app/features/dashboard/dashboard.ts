@@ -7,10 +7,11 @@ import {
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { Subscription, switchMap } from 'rxjs';
 import { askToRaiseMinimum } from '../../core/curriculum-minimum';
 import { IOverview, ISchool, ISchoolPayload } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { CourseDialog } from '../courses/courses';
 import { DepartmentDialog, IDepartmentDialogResult } from '../departments/departments';
@@ -45,40 +46,59 @@ export class Dashboard implements OnInit {
 
   readonly cards = signal<IStatCard[]>([]);
 
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
+
   ngOnInit(): void {
-    this.api.overview().subscribe({
-      next: (resp) => {
-        this.overview.set(resp.data);
-        this.cards.set([
-          {
-            label: 'Total Schools',
-            value: resp.data.schools,
-            caption: 'connected institutions',
-            icon: 'account_balance',
-          },
-          {
-            label: 'Total Faculties',
-            value: resp.data.faculties,
-            caption: `${resp.data.departments} departments`,
-            icon: 'domain',
-          },
-          {
-            label: 'Total Lecturers',
-            value: resp.data.lecturers,
-            caption: 'staff accounts',
-            icon: 'badge',
-          },
-          {
-            label: 'Total Students',
-            value: resp.data.students,
-            caption: `${resp.data.curriculumRows} curriculum entries`,
-            icon: 'school',
-          },
-        ]);
-      },
-      error: () => this.toast.error('Could not load platform stats.'),
-    });
-    this.api.schools().subscribe({ next: (resp) => (this.schools = resp.data ?? []) });
+    this.load();
+  }
+
+  private load(quiet = false): void {
+    const loud = !quiet || !this.overview();
+    this.request?.unsubscribe();
+    this.request = new Subscription();
+    this.request.add(
+      this.api.overview().subscribe({
+        next: (resp) => {
+          this.overview.set(resp.data);
+          this.cards.set([
+            {
+              label: 'Total Schools',
+              value: resp.data.schools,
+              caption: 'connected institutions',
+              icon: 'account_balance',
+            },
+            {
+              label: 'Total Faculties',
+              value: resp.data.faculties,
+              caption: `${resp.data.departments} departments`,
+              icon: 'domain',
+            },
+            {
+              label: 'Total Lecturers',
+              value: resp.data.lecturers,
+              caption: 'staff accounts',
+              icon: 'badge',
+            },
+            {
+              label: 'Total Students',
+              value: resp.data.students,
+              caption: `${resp.data.curriculumRows} curriculum entries`,
+              icon: 'school',
+            },
+          ]);
+        },
+        error: () => {
+          if (loud) this.toast.error('Could not load platform stats.');
+        },
+      }),
+    );
+    this.request.add(
+      this.api.schools().subscribe({ next: (resp) => (this.schools = resp.data ?? []) }),
+    );
   }
 
   createSchool(): void {
@@ -90,7 +110,6 @@ export class Dashboard implements OnInit {
         this.api.createSchool(result).subscribe({
           next: () => {
             this.toast.success('School created.');
-            this.ngOnInit();
           },
           error: (err) => this.toast.error(apiMessage(err, 'Could not create school.')),
         });
@@ -181,7 +200,6 @@ export class Dashboard implements OnInit {
             this.toast.success(
               `Faculty created${school ? ` in ${school.name}` : ''}.`,
             );
-            this.ngOnInit();
           },
           error: (err) =>
             this.toast.error(err?.error?.message ?? 'Could not create faculty.'),

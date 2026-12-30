@@ -13,11 +13,11 @@ import { finalize } from 'rxjs';
 
 import { IIdentityAttempt, IIdentityCheck } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Skeleton } from '../../shared/skeleton';
 import { messageOf } from '../logs/ticket-form-dialog';
-import { IdentityWaitingService } from './identity-waiting.service';
 import { dayTime, kindLabel, statusLabel, whyHere } from './identity-labels';
 
 // ─── Reject dialog ────────────────────────────────────────────────────────────
@@ -303,7 +303,6 @@ export class IdentityCheckDetail {
   private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly waiting = inject(IdentityWaitingService);
 
   readonly check = signal<IIdentityCheck | null>(null);
   readonly loading = signal(true);
@@ -331,6 +330,7 @@ export class IdentityCheckDetail {
   }
 
   constructor() {
+    keepFresh(() => this.lookAgain());
     this.destroyRef.onDestroy(() => this.dropImages());
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const id = params.get('id');
@@ -382,13 +382,33 @@ export class IdentityCheckDetail {
           this.toast.success(done);
           this.dropImages();
           this.check.set(resp.data);
-          this.waiting.refresh();
         },
         error: (err) => {
           this.toast.error(messageOf(err, 'Could not save the decision.'));
           // Another admin may have decided it: show what stands now.
           this.load(c.id);
         },
+      });
+  }
+
+  /**
+   * Shown afresh only when it was decided, or another photo came, since it
+   * opened: the photos and the answers being chosen stay as they are.
+   */
+  private lookAgain(): void {
+    const shown = this.check();
+    if (!shown || this.loading() || this.busy()) return;
+    this.api
+      .identityCheck(shown.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ data }) => {
+          if (this.check() !== shown || this.busy()) return;
+          if (data.status !== shown.status || data.attempts.length !== shown.attempts.length) {
+            this.load(shown.id);
+          }
+        },
+        error: () => undefined,
       });
   }
 

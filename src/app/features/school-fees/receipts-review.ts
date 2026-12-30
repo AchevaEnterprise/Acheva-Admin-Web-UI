@@ -5,10 +5,11 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 import {
   IReceiptPage,
@@ -17,6 +18,7 @@ import {
 } from '../../core/models/admin.model';
 import { formatNaira } from '../../core/naira';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { SkeletonTable } from '../../shared/skeleton';
 
@@ -202,12 +204,15 @@ export class ReceiptsReview {
   readonly loading = signal(true);
   readonly busy = signal(false);
 
+  private request?: Subscription;
+
   constructor() {
+    keepFresh(() => this.load(true));
     // Reload when the school or session chosen on the page changes.
     effect(() => {
       this.schoolId();
       this.session();
-      this.load();
+      untracked(() => this.load());
     });
   }
 
@@ -216,11 +221,14 @@ export class ReceiptsReview {
     this.load();
   }
 
-  private load(): void {
+  private load(quiet = false): void {
     const schoolId = this.schoolId();
     if (!schoolId) return;
-    this.loading.set(true);
-    this.api
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .schoolFeeReceipts({
         schoolId,
         session: this.session() ?? undefined,
@@ -230,7 +238,9 @@ export class ReceiptsReview {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (resp) => this.page.set(resp.data),
-        error: (err) => this.toast.error(err?.error?.message ?? 'Could not load the receipts.'),
+        error: (err) => {
+          if (loud) this.toast.error(err?.error?.message ?? 'Could not load the receipts.');
+        },
       });
   }
 
@@ -285,7 +295,6 @@ export class ReceiptsReview {
       .subscribe({
         next: () => {
           this.toast.success(done);
-          this.load();
         },
         error: (err) => this.toast.error(err?.error?.message ?? 'Could not save that.'),
       });

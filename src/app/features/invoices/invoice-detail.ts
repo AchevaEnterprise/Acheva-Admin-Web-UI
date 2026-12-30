@@ -14,6 +14,7 @@ import {
   InvoiceNoticeStatus,
 } from '../../core/models/invoice.model';
 import { formatNaira } from '../../core/naira';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { Skeleton } from '../../shared/skeleton';
 import { dayTime, messageOf } from '../partners/partner-rules';
@@ -26,7 +27,6 @@ import {
   RecordPaymentDialog,
 } from './invoice-dialogs';
 import { InvoicesAdminApiService, isInvoiceId } from './invoices-api.service';
-import { InvoicesWaitingService } from './invoices-waiting.service';
 
 const NOTICE_LABEL: Readonly<Record<InvoiceNoticeStatus, string>> = {
   OPEN: 'To answer',
@@ -61,7 +61,6 @@ export class InvoiceDetail {
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly waiting = inject(InvoicesWaitingService);
 
   readonly invoiceId = signal<string | null>(null);
   readonly invoice = signal<IAchevaInvoiceDetail | null>(null);
@@ -105,6 +104,7 @@ export class InvoiceDetail {
   });
 
   constructor() {
+    keepFresh(() => this.load(true));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const id = params.get('id');
       this.invoice.set(null);
@@ -115,18 +115,26 @@ export class InvoiceDetail {
     this.destroyRef.onDestroy(() => this.request?.unsubscribe());
   }
 
-  load(): void {
+  load(quiet = false): void {
     const id = this.invoiceId();
     this.request?.unsubscribe();
-    this.failed.set(null);
-    this.notFound.set(false);
+    if (!quiet) {
+      this.failed.set(null);
+      this.notFound.set(false);
+    }
     if (!id) {
       this.notFound.set(true);
       return;
     }
     this.request = this.api.detail(id).subscribe({
-      next: (invoice) => this.invoice.set(invoice),
+      next: (invoice) => {
+        this.failed.set(null);
+        this.notFound.set(false);
+        this.invoice.set(invoice);
+      },
       error: (err: unknown) => {
+        // A failed quiet reload leaves the invoice on screen.
+        if (quiet && this.invoice()) return;
         if ((err as { status?: number } | null)?.status === 404) this.notFound.set(true);
         else this.failed.set(messageOf(err, 'The invoice could not be loaded. Please try again.'));
       },
@@ -137,7 +145,6 @@ export class InvoiceDetail {
   private updated(invoice: IAchevaInvoiceDetail | undefined, message: string): void {
     if (!invoice) return;
     this.invoice.set(invoice);
-    this.waiting.refresh();
     this.toast.success(message);
   }
 

@@ -14,9 +14,10 @@ import {
 } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { ISchool, ISchoolSettings } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh, sameValues } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { MatDialog } from '@angular/material/dialog';
 import { confirmFirst } from '../../shared/confirm-dialog';
@@ -92,6 +93,12 @@ export class RegistrationSettings implements OnInit {
     return this.deadlinePassed() ? 'CLOSED' : 'OPEN';
   });
 
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
+
   ngOnInit(): void {
     this.api.schools().subscribe({
       next: (resp) => {
@@ -110,10 +117,15 @@ export class RegistrationSettings implements OnInit {
     this.load();
   }
 
-  load(): void {
-    this.api.settings(this.selectedSchoolId()).subscribe({
+  load(quiet = false): void {
+    if (!this.selectedSchoolId()) return;
+    this.request?.unsubscribe();
+    this.request = this.api.settings(this.selectedSchoolId()).subscribe({
       next: (resp) => {
         this.current.set(resp.data);
+        // A form being filled in is not written over by a quiet reload.
+        if (quiet && this.form.dirty) return;
+        this.form.markAsPristine();
         if (resp.data) {
           this.form.patchValue({
             registrationDeadline: resp.data.registrationDeadline
@@ -136,12 +148,14 @@ export class RegistrationSettings implements OnInit {
       return;
     }
     this.saving.set(true);
+    const sent = this.form.getRawValue();
     this.api
-      .updateSettings(this.selectedSchoolId(), this.form.getRawValue())
+      .updateSettings(this.selectedSchoolId(), sent)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (resp) => {
           this.current.set(resp.data);
+          if (sameValues(this.form.getRawValue(), sent)) this.form.markAsPristine();
           this.toast.success('Registration window saved.');
         },
         error: (err) =>

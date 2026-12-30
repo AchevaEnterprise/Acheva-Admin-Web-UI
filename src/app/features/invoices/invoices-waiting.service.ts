@@ -1,7 +1,8 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, interval, of, startWith, switchMap } from 'rxjs';
+import { catchError, interval, merge, of, startWith, switchMap } from 'rxjs';
 
+import { LiveData } from '../../core/live-data';
 import { IInvoicesWaiting } from '../../core/models/invoice.model';
 import { InvoicesAdminApiService } from './invoices-api.service';
 
@@ -10,13 +11,14 @@ const POLL_MS = 60_000;
 
 /**
  * The Invoices badge (white-label §8): partners' "we paid" messages Acheva
- * has not answered, and invoices past their due day. Polled like the bell;
- * the pages call `refresh()` after an action so the count moves at once.
+ * has not answered, and invoices past their due day. Polled like the bell,
+ * and read again after every save so the count moves at once.
  * A failed poll keeps the last count and the next poll tries again.
  */
 @Injectable({ providedIn: 'root' })
 export class InvoicesWaitingService {
   private readonly api = inject(InvoicesAdminApiService);
+  private readonly live = inject(LiveData);
   private started = false;
 
   readonly waiting = signal<IInvoicesWaiting>({ notices: 0, overdue: 0 });
@@ -36,7 +38,7 @@ export class InvoicesWaitingService {
     if (this.started) return;
     this.started = true;
     destroyRef.onDestroy(() => (this.started = false));
-    interval(POLL_MS)
+    merge(interval(POLL_MS), this.live.refresh$)
       .pipe(
         startWith(0),
         // Caught inside, so one failed poll never ends the polling.

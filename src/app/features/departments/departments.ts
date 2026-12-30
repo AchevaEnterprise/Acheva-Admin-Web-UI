@@ -19,7 +19,7 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import {
   IDepartment,
   IDepartmentOption,
@@ -29,6 +29,7 @@ import {
 import { LEVEL_COUNT_CHOICES, levelRangeLabel } from '../../core/department-levels';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { SkeletonTable } from '../../shared/skeleton';
 import { confirmFirst, switchConfirm } from '../../shared/confirm-dialog';
@@ -186,13 +187,13 @@ export class DepartmentDialog {
       </form>
 
       <div class="adm-dialog__actions">
-        <button type="button" class="adm-btn adm-btn--outline" (click)="ref.close(changed)">Done</button>
+        <button type="button" class="adm-btn adm-btn--outline" (click)="ref.close()">Done</button>
       </div>
     </div>
   `,
 })
 export class DepartmentOptionsDialog {
-  readonly ref = inject(MatDialogRef<DepartmentOptionsDialog, boolean>);
+  readonly ref = inject(MatDialogRef<DepartmentOptionsDialog>);
   readonly department = inject<IDepartment>(MAT_DIALOG_DATA);
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(ToastService);
@@ -201,8 +202,6 @@ export class DepartmentOptionsDialog {
   readonly options = signal<readonly IDepartmentOption[]>(this.department.options ?? []);
   readonly busy = signal(false);
   private readonly drafts = signal<Record<string, string>>({});
-  /** Tells the page to reload when the dialog closes. */
-  changed = false;
 
   readonly form = new FormGroup({
     name: new FormControl('', {
@@ -262,7 +261,6 @@ export class DepartmentOptionsDialog {
       next: (resp) => {
         this.options.set(resp.data?.options ?? []);
         this.drafts.set({});
-        this.changed = true;
         this.toast.success(done);
         after?.();
       },
@@ -291,6 +289,11 @@ export class Departments implements OnInit {
   departments = signal<IDepartment[]>([]);
   selectedSchoolId = signal('');
   selectedFacultyId = signal('');
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
 
   ngOnInit(): void {
     this.api.schools().subscribe({
@@ -330,16 +333,21 @@ export class Departments implements OnInit {
     });
   }
 
-  load(): void {
+  load(quiet = false): void {
     const facultyId = this.selectedFacultyId();
     if (!facultyId) return;
-    this.loading.set(true);
-    this.api
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .departments(facultyId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (resp) => this.departments.set(resp.data ?? []),
-        error: () => this.toast.error('Could not load departments.'),
+        error: () => {
+          if (loud) this.toast.error('Could not load departments.');
+        },
       });
   }
 
@@ -353,7 +361,6 @@ export class Departments implements OnInit {
         this.api.createDepartment(this.selectedFacultyId(), result).subscribe({
           next: () => {
             this.toast.success('Department created.');
-            this.load();
           },
           error: (err) =>
             this.toast.error(err?.error?.message ?? 'Could not create department.'),
@@ -374,7 +381,6 @@ export class Departments implements OnInit {
         this.api.updateDepartment(department._id, body).subscribe({
           next: () => {
             this.toast.success('Department updated.');
-            this.load();
           },
           error: (err) =>
             this.toast.error(err?.error?.message ?? 'Could not update department.'),
@@ -400,12 +406,7 @@ export class Departments implements OnInit {
   });
 
   manageOptions(department: IDepartment): void {
-    this.dialog
-      .open(DepartmentOptionsDialog, { ...WIDE_DIALOG, data: department })
-      .afterClosed()
-      .subscribe((changed: boolean | undefined) => {
-        if (changed) this.load();
-      });
+    this.dialog.open(DepartmentOptionsDialog, { ...WIDE_DIALOG, data: department });
   }
 
   toggle(department: IDepartment): void {
@@ -414,7 +415,6 @@ export class Departments implements OnInit {
       this.api.updateDepartment(department._id, { isActive: next }).subscribe({
         next: () => {
           this.toast.success(next ? 'Department enabled.' : 'Department disabled.');
-          this.load();
         },
         error: () => this.toast.error('Could not update department status.'),
       });

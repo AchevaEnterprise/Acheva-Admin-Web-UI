@@ -10,8 +10,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { interval, startWith, switchMap } from 'rxjs';
+import { catchError, interval, merge, of, startWith, switchMap } from 'rxjs';
 
+import { LiveData } from '../core/live-data';
 import { IAdminNotification } from '../core/models/admin.model';
 import { AdminApiService } from '../core/services/admin-api.service';
 
@@ -187,13 +188,16 @@ export class NotificationBell {
   readonly unread = computed(() => this.items().filter((item) => item.status === 'UNREAD').length);
 
   constructor() {
-    interval(POLL_MS)
+    merge(interval(POLL_MS), inject(LiveData).refresh$)
       .pipe(
         startWith(0),
-        switchMap(() => this.api.notifications()),
+        // Caught inside, so one failed poll never ends the polling.
+        switchMap(() => this.api.notifications().pipe(catchError(() => of(null)))),
         takeUntilDestroyed(inject(DestroyRef)),
       )
-      .subscribe({ next: (resp) => this.items.set(resp.data ?? []) });
+      .subscribe((resp) => {
+        if (resp) this.items.set(resp.data ?? []);
+      });
   }
 
   toggle(): void {

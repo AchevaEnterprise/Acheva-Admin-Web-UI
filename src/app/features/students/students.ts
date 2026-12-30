@@ -16,7 +16,7 @@ import { DatePipe, TitleCasePipe } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import { LEVELS } from '../../core/constants';
 import {
   AccountStatusFilter,
@@ -33,6 +33,7 @@ import {
   registrationNumberProblem,
 } from '../../core/registration-number-format';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 import { Pager } from '../../shared/pager';
@@ -217,7 +218,7 @@ function dayFirst(value: string | null | undefined): string {
           <button type="button" class="adm-btn adm-btn--outline" (click)="correcting.set(true)">
             Correct registration number
           </button>
-          <button type="button" class="adm-btn" (click)="ref.close(changed)">Done</button>
+          <button type="button" class="adm-btn" (click)="ref.close()">Done</button>
         }
       </div>
     </div>
@@ -243,7 +244,6 @@ export class StudentDialog {
   readonly standing = studentStanding(this.student);
   readonly correcting = signal(false);
   readonly saving = signal(false);
-  changed = false;
 
   /** The student's university's rule; null until loaded, or when it has none. */
   readonly rule = signal<{ format: RegistrationNumberFormat; label: string } | null>(null);
@@ -361,7 +361,6 @@ export class StudentDialog {
               this.regNo.set(resp.data.newRegNo);
               this.correcting.set(false);
               this.newRegNo.reset();
-              this.changed = true;
               const entries = resp.data.entriesUpdated;
               this.toast.success(
                 `Registration number changed. ${entries} result ${entries === 1 ? 'entry' : 'entries'} updated.`,
@@ -397,6 +396,11 @@ export class Students implements OnInit {
   readonly query = signal<IStudentQuery>({ page: 1, limit: PAGE_SIZE });
 
   private readonly search$ = new Subject<string>();
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
 
   ngOnInit(): void {
     this.search$
@@ -431,12 +435,7 @@ export class Students implements OnInit {
   }
 
   open(student: IDirectoryStudent): void {
-    this.dialog
-      .open(StudentDialog, { ...WIDE_DIALOG, data: student })
-      .afterClosed()
-      .subscribe((changed: boolean) => {
-        if (changed) this.load();
-      });
+    this.dialog.open(StudentDialog, { ...WIDE_DIALOG, data: student });
   }
 
   private patch(change: Partial<IStudentQuery>): void {
@@ -444,9 +443,12 @@ export class Students implements OnInit {
     this.load();
   }
 
-  private load(): void {
-    this.loading.set(true);
-    this.api
+  private load(quiet = false): void {
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .students(this.query())
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -454,7 +456,9 @@ export class Students implements OnInit {
           this.rows.set(resp.data?.data ?? []);
           this.total.set(resp.data?.total ?? 0);
         },
-        error: (err) => this.toast.error(err?.error?.message ?? 'Could not load students.'),
+        error: (err) => {
+          if (loud) this.toast.error(err?.error?.message ?? 'Could not load students.');
+        },
       });
   }
 }

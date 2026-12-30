@@ -16,6 +16,7 @@ import {
   MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
 import {
   IAdminInvite,
   IAdminProfile,
@@ -23,6 +24,7 @@ import {
 } from '../../core/models/admin.model';
 import { achevaEmailValidator } from '../../core/acheva-email';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
 
@@ -137,21 +139,29 @@ export class Admins implements OnInit {
 
   admins = signal<IAdminProfile[]>([]);
   invites = signal<IAdminInvite[]>([]);
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load());
+  }
 
   ngOnInit(): void {
     this.load();
   }
 
   load(): void {
-    this.api.admins().subscribe({ next: (resp) => this.admins.set(resp.data ?? []) });
-    this.api.invites().subscribe({ next: (resp) => this.invites.set(resp.data ?? []) });
+    this.request?.unsubscribe();
+    this.request = new Subscription();
+    this.request.add(
+      this.api.admins().subscribe({ next: (resp) => this.admins.set(resp.data ?? []) }),
+    );
+    this.request.add(
+      this.api.invites().subscribe({ next: (resp) => this.invites.set(resp.data ?? []) }),
+    );
   }
 
   invite(): void {
-    this.dialog
-      .open(InviteDialog, { data: null })
-      .afterClosed()
-      .subscribe(() => this.load());
+    this.dialog.open(InviteDialog, { data: null });
   }
 
   revoke(invite: IAdminInvite): void {
@@ -169,7 +179,6 @@ export class Admins implements OnInit {
         this.api.revokeInvite(invite._id).subscribe({
           next: () => {
             this.toast.success('Invite revoked.');
-            this.load();
           },
           error: (err) =>
             this.toast.error(err?.error?.message ?? 'Could not revoke.'),

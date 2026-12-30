@@ -18,6 +18,13 @@ interface IDomainRow {
 const MAX_ADDRESSES = 10;
 const PER_APP = 2;
 
+/** Whether the rows say anything other than what is saved. */
+function differs(partner: IPartnerDetail, rows: readonly IDomainRow[]): boolean {
+  const saved = partner.domains.map((domain) => `${domain.app}|${domain.host}|${domain.verified}`).join();
+  const now = rows.map((row) => `${row.app}|${row.host.trim().toLowerCase()}|${row.verified}`).join();
+  return saved !== now;
+}
+
 /**
  * The addresses a partner's apps are served on. One counts only once Acheva
  * has checked it points at Acheva and ticks it; until then it serves nothing.
@@ -146,16 +153,17 @@ export class PartnerDomains {
   readonly busy = signal(false);
   private nextKey = 0;
 
-  /** The addresses as saved, reset whenever a new copy of the partner arrives. */
-  readonly rows = linkedSignal<IDomainRow[]>(() =>
-    this.partner().domains.map((domain) => ({ key: this.nextKey++, app: domain.app, host: domain.host, verified: domain.verified })),
-  );
-
-  readonly dirty = computed(() => {
-    const saved = this.partner().domains.map((domain) => `${domain.app}|${domain.host}|${domain.verified}`).join();
-    const now = this.rows().map((row) => `${row.app}|${row.host.trim().toLowerCase()}|${row.verified}`).join();
-    return saved !== now;
+  /**
+   * The addresses as saved. A new copy of the partner replaces them, except
+   * while the admin has changes here that are not saved yet.
+   */
+  readonly rows = linkedSignal<IPartnerDetail, IDomainRow[]>({
+    source: this.partner,
+    computation: (partner, before) =>
+      before?.source.id === partner.id && differs(before.source, before.value) ? before.value : this.saved(partner),
   });
+
+  readonly dirty = computed(() => differs(this.partner(), this.rows()));
 
   readonly problem = computed(() => {
     const rows = this.rows();
@@ -189,9 +197,11 @@ export class PartnerDomains {
   }
 
   reset(): void {
-    this.rows.set(
-      this.partner().domains.map((domain) => ({ key: this.nextKey++, app: domain.app, host: domain.host, verified: domain.verified })),
-    );
+    this.rows.set(this.saved(this.partner()));
+  }
+
+  private saved(partner: IPartnerDetail): IDomainRow[] {
+    return partner.domains.map((domain) => ({ key: this.nextKey++, app: domain.app, host: domain.host, verified: domain.verified }));
   }
 
   save(): void {
@@ -208,6 +218,7 @@ export class PartnerDomains {
       .subscribe({
         next: (resp) => {
           this.toast.success('Addresses saved.');
+          this.rows.set(this.saved(resp.data));
           this.changed.emit(resp.data);
         },
         error: (err) => this.toast.error(messageOf(err, 'The addresses could not be saved.')),

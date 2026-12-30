@@ -20,7 +20,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
-import { finalize, switchMap } from 'rxjs';
+import { Subscription, finalize, switchMap } from 'rxjs';
 import { SEMESTERS } from '../../core/constants';
 import { askToRaiseMinimum, refusedSemesters } from '../../core/curriculum-minimum';
 import { levelsFor } from '../../core/department-levels';
@@ -35,6 +35,7 @@ import {
   ISchool,
 } from '../../core/models/admin.model';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { WIDE_DIALOG } from '../../core/dialog';
 import { ConfirmDialog, IConfirmData } from '../../shared/confirm-dialog';
@@ -432,6 +433,12 @@ export class Courses implements OnInit {
     return !!minimum && (minimum.setMinUnits ?? 15) < minimum.requiredUnits;
   });
 
+  private request?: Subscription;
+
+  constructor() {
+    keepFresh(() => this.load(true));
+  }
+
   ngOnInit(): void {
     this.api.schools().subscribe({
       next: (resp) => {
@@ -518,33 +525,45 @@ export class Courses implements OnInit {
     this.load();
   }
 
-  load(): void {
+  load(quiet = false): void {
     if (!this.selectedSchoolId() || !this.selectedDepartmentId()) return;
-    this.api
-      .blockMinUnits(
-        this.selectedDepartmentId(),
-        this.selectedLevel(),
-        this.selectedSemester(),
-      )
-      .subscribe({
-        next: (resp) => {
-          this.blockMinimum.set(resp.data ?? null);
-          this.blockMinUnits.set(resp.data?.minUnits ?? 15);
-        },
-      });
-    this.loading.set(true);
-    this.api
-      .curriculum(
-        this.selectedSchoolId(),
-        this.selectedDepartmentId(),
-        this.selectedLevel(),
-        this.selectedSemester(),
-      )
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (resp) => this.rows.set(resp.data ?? []),
-        error: () => this.toast.error('Could not load the curriculum.'),
-      });
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.request = new Subscription();
+    this.request.add(
+      this.api
+        .blockMinUnits(
+          this.selectedDepartmentId(),
+          this.selectedLevel(),
+          this.selectedSemester(),
+        )
+        .subscribe({
+          next: (resp) => {
+            // A minimum being typed is not written over by a quiet reload.
+            const typing = !loud && this.blockMinUnits() !== (this.blockMinimum()?.minUnits ?? 15);
+            this.blockMinimum.set(resp.data ?? null);
+            if (!typing) this.blockMinUnits.set(resp.data?.minUnits ?? 15);
+          },
+        }),
+    );
+    this.loading.set(loud);
+    this.request.add(
+      this.api
+        .curriculum(
+          this.selectedSchoolId(),
+          this.selectedDepartmentId(),
+          this.selectedLevel(),
+          this.selectedSemester(),
+        )
+        .pipe(finalize(() => this.loading.set(false)))
+        .subscribe({
+          next: (resp) => this.rows.set(resp.data ?? []),
+          error: () => {
+            if (loud) this.toast.error('Could not load the curriculum.');
+          },
+        }),
+    );
   }
 
   totalUnits(): number {
@@ -571,7 +590,6 @@ export class Courses implements OnInit {
           this.toast.success(
             `Minimum load for this block set to ${this.blockMinUnits()} units.`,
           );
-          this.load();
         },
         error: (err) =>
           this.toast.error(err?.error?.message ?? 'Could not save the minimum.'),
@@ -617,7 +635,6 @@ export class Courses implements OnInit {
               .afterClosed()
               .subscribe((ok) => {
                 if (ok) this.importFile(file, true);
-                else this.load();
               });
             return;
           }
@@ -632,7 +649,6 @@ export class Courses implements OnInit {
               `Curriculum imported: ${resp.data.entriesCreated} created, ${resp.data.entriesUpdated} updated.`,
             );
           }
-          this.load();
         },
         error: (err) =>
           this.toast.error(err?.error?.message ?? 'Import failed.'),
@@ -688,7 +704,6 @@ export class Courses implements OnInit {
                         : '') +
                       (issues ? ` ${issues} block issue(s) — check the block.` : ''),
                   );
-                  this.load();
                 },
                 error: (err) =>
                   this.toast.error(err?.error?.message ?? 'Could not save the option.'),
@@ -702,16 +717,11 @@ export class Courses implements OnInit {
    * created keep the course as it was (the user, 2026-12-24).
    */
   editCourse(row: ICurriculumRow): void {
-    this.dialog
-      .open<CourseEditDialog, ICourseDialogData>(CourseEditDialog, {
-        ...WIDE_DIALOG,
-        autoFocus: false,
-        data: { courseId: row.course._id, courseCode: row.course.courseCode },
-      })
-      .afterClosed()
-      .subscribe((saved) => {
-        if (saved) this.load();
-      });
+    this.dialog.open<CourseEditDialog, ICourseDialogData>(CourseEditDialog, {
+      ...WIDE_DIALOG,
+      autoFocus: false,
+      data: { courseId: row.course._id, courseCode: row.course.courseCode },
+    });
   }
 
   /** Delete the row's course, if nothing names it; the API says why not. */
@@ -723,7 +733,6 @@ export class Courses implements OnInit {
       })
       .afterClosed()
       .subscribe((outcome) => {
-        if (outcome === 'deleted') this.load();
         if (outcome === 'edit') this.editCourse(row);
       });
   }
@@ -798,7 +807,6 @@ export class Courses implements OnInit {
                               : '') +
                             (issues ? ` ${issues} block issue(s) — check the block.` : ''),
                         );
-                        this.load();
                       },
                       error: (err) =>
                         this.toast.error(

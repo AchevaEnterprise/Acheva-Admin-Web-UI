@@ -24,6 +24,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   concat,
   distinctUntilChanged,
@@ -47,6 +48,7 @@ import {
 import { formatNaira, toKobo, toNaira } from '../../core/naira';
 import { caretAfterFormat, formatNairaInput, nairaInWords } from '../../core/money-input';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { keepFresh } from '../../core/live-data';
 import { ToastService } from '../../core/services/toast.service';
 import { Skeleton } from '../../shared/skeleton';
 import { ReceiptsReview } from './receipts-review';
@@ -345,6 +347,14 @@ export class SchoolFees implements OnInit {
     return null;
   });
 
+  private request?: Subscription;
+  /** The session last asked for; none is the current one. */
+  private asked?: string;
+
+  constructor() {
+    keepFresh(() => this.load(this.asked, true));
+  }
+
   ngOnInit(): void {
     this.api.schools().subscribe({
       next: (resp) => {
@@ -373,14 +383,24 @@ export class SchoolFees implements OnInit {
     this.load(session);
   }
 
-  private load(session?: string): void {
-    this.loading.set(true);
-    this.api
+  private load(session?: string, quiet = false): void {
+    if (!this.schoolId()) return;
+    this.asked = session;
+    // A quiet reload that overtakes the first load still shows as loading.
+    const loud = !quiet || this.loading();
+    this.request?.unsubscribe();
+    this.loading.set(loud);
+    this.request = this.api
       .schoolFeePlan(this.schoolId(), session)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (resp) => this.adopt(resp.data),
+        next: (resp) => {
+          // Fees being typed, or on their way, are not written over.
+          if (!loud && (this.dirty() || this.saving())) return;
+          this.adopt(resp.data);
+        },
         error: (err) => {
+          if (!loud) return;
           this.view.set(null);
           this.toast.error(err?.error?.message ?? 'Could not load school fees.');
         },
